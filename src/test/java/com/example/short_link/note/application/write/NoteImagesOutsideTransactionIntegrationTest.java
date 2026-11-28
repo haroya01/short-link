@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import com.example.short_link.common.storage.ObjectStorage;
+import com.example.short_link.common.storage.ObjectStorageException;
 import com.example.short_link.note.domain.NoteScheduleEntity;
 import com.example.short_link.note.domain.repository.NoteScheduleRepository;
 import com.example.short_link.user.domain.UserEntity;
@@ -130,5 +131,40 @@ class NoteImagesOutsideTransactionIntegrationTest {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM note WHERE user_id = ? AND body = '지금'", Long.class, writer))
         .isEqualTo(1);
+  }
+
+  @Test
+  void aDueNoteWhoseStorageDidNotAnswerIsSkippedUntilItsRetryTimeAndThenPosted() {
+    Long id =
+        scheduled
+            .save(
+                new NoteScheduleEntity(
+                    writer,
+                    Instant.now().minus(Duration.ofMinutes(1)),
+                    json.writeValueAsString(withImage("다시", "c"))))
+            .getId();
+    when(storage.objectSize(anyString()))
+        .thenThrow(new ObjectStorageException("storage answered 503", null))
+        .thenReturn(Optional.of(4L));
+
+    schedules.publishDue();
+    schedules.publishDue();
+
+    assertThat(posted("다시")).isZero();
+    NoteScheduleEntity waiting = scheduled.findById(id).orElseThrow();
+    assertThat(waiting.getAttempts()).isEqualTo(1);
+    assertThat(waiting.getFailure()).isNull();
+    assertThat(waiting.getRetryAt()).isAfter(Instant.now());
+
+    jdbc.update("UPDATE note_schedule SET retry_at = publish_at WHERE id = ?", id);
+    schedules.publishDue();
+
+    assertThat(posted("다시")).isEqualTo(1);
+    assertThat(scheduled.findById(id)).isEmpty();
+  }
+
+  private Long posted(String body) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM note WHERE user_id = ? AND body = ?", Long.class, writer, body);
   }
 }

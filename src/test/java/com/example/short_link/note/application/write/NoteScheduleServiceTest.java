@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.example.short_link.common.storage.ObjectStorageException;
 import com.example.short_link.note.domain.NoteScheduleEntity;
 import com.example.short_link.note.domain.repository.NoteScheduleRepository;
 import com.example.short_link.note.exception.NoteErrorCode;
@@ -146,22 +147,100 @@ class NoteScheduleServiceTest {
   void aDueNoteIsPostedAndForgottenOneThatCannotBeKeepsItsReason() {
     NoteScheduleEntity ok = row(1L, NOW.minusSeconds(30));
     NoteScheduleEntity orphan = row(2L, NOW.minusSeconds(20));
-    NoteScheduleEntity broken = row(3L, NOW.minusSeconds(10));
-    when(schedules.due(NOW, 50)).thenReturn(List.of(1L, 2L, 3L));
+    when(schedules.due(NOW, 50)).thenReturn(List.of(1L, 2L));
     when(schedules.findById(1L)).thenReturn(Optional.of(ok));
     when(schedules.findById(2L)).thenReturn(Optional.of(orphan));
-    when(schedules.findById(3L)).thenReturn(Optional.of(broken));
     when(composer.write(7L, DRAFT, List.of()))
         .thenReturn(null)
-        .thenThrow(new NoteException(NoteErrorCode.NOTE_NOT_FOUND, 9L))
-        .thenThrow(new IllegalStateException("storage down"));
+        .thenThrow(new NoteException(NoteErrorCode.NOTE_NOT_FOUND, 9L));
 
     assertThat(service().publishDue()).isEqualTo(1);
 
     verify(schedules).delete(ok);
     assertThat(orphan.getFailure()).isEqualTo("NOTE_NOT_FOUND");
-    assertThat(broken.getFailure()).isEqualTo("NOTE_SCHEDULE_FAILED");
+    assertThat(orphan.getAttempts()).isZero();
+    assertThat(orphan.getRetryAt()).isNull();
     verify(schedules, never()).delete(orphan);
+  }
+
+  @Test
+  void aDueNoteThatHitsAnErrorWhichIsNotARefusalWaitsToBeTriedAgainAndTheOnesAfterItStillPost() {
+    NoteScheduleEntity unlucky = row(1L, NOW.minusSeconds(30));
+    NoteScheduleEntity next = row(2L, NOW.minusSeconds(20));
+    when(schedules.due(NOW, 50)).thenReturn(List.of(1L, 2L));
+    when(schedules.findById(1L)).thenReturn(Optional.of(unlucky));
+    when(schedules.findById(2L)).thenReturn(Optional.of(next));
+    when(composer.write(7L, DRAFT, List.of()))
+        .thenThrow(new IllegalStateException("database went away"))
+        .thenReturn(null);
+
+    assertThat(service().publishDue()).isEqualTo(1);
+
+    assertThat(unlucky.getFailure()).isNull();
+    assertThat(unlucky.getAttempts()).isEqualTo(1);
+    assertThat(unlucky.getRetryAt()).isEqualTo(NOW.plus(Duration.ofMinutes(1)));
+    verify(schedules).save(unlucky);
+    verify(schedules, never()).delete(unlucky);
+    verify(schedules).delete(next);
+  }
+
+  @Test
+  void eachErrorDoublesTheWaitAndTheSeventhMarksTheNoteFailed() {
+    NoteScheduleEntity unlucky = row(1L, NOW.minusSeconds(30));
+    when(schedules.due(NOW, 50)).thenReturn(List.of(1L));
+    when(schedules.findById(1L)).thenReturn(Optional.of(unlucky));
+    when(composer.write(7L, DRAFT, List.of()))
+        .thenThrow(new IllegalStateException("database went away"));
+    List<Duration> waits = new ArrayList<>();
+
+    for (int error = 1; error <= 6; error++) {
+      service().publishDue();
+      assertThat(unlucky.getFailure()).isNull();
+      waits.add(Duration.between(NOW, unlucky.getRetryAt()));
+    }
+    service().publishDue();
+
+    assertThat(waits)
+        .containsExactly(
+            Duration.ofMinutes(1),
+            Duration.ofMinutes(2),
+            Duration.ofMinutes(4),
+            Duration.ofMinutes(8),
+            Duration.ofMinutes(16),
+            Duration.ofMinutes(32));
+    assertThat(unlucky.getAttempts()).isEqualTo(NoteScheduleEntity.MAX_ATTEMPTS);
+    assertThat(unlucky.getFailure()).isEqualTo("NOTE_SCHEDULE_FAILED");
+    assertThat(unlucky.getRetryAt()).isNull();
+    verify(schedules, never()).delete(unlucky);
+  }
+
+  @Test
+  void aDueNoteWhoseImageStorageDoesNotAnswerWaitsToBeTriedAgainAndNothingIsWritten() {
+    NoteScheduleEntity waiting = row(1L, NOW.minusSeconds(30));
+    when(schedules.due(NOW, 50)).thenReturn(List.of(1L));
+    when(schedules.findById(1L)).thenReturn(Optional.of(waiting));
+    when(images.verifyAll(7L, DRAFT.images()))
+        .thenThrow(new ObjectStorageException("storage answered 503", null));
+
+    assertThat(service().publishDue()).isZero();
+
+    assertThat(waiting.getFailure()).isNull();
+    assertThat(waiting.getAttempts()).isEqualTo(1);
+    verify(composer, never()).write(any(), any(), any());
+  }
+
+  @Test
+  void movingANoteThatWasWaitingToBeTriedAgainStartsItsTriesOver() {
+    NoteScheduleEntity waiting = row(3L, NOW.minusSeconds(60));
+    waiting.retryOrFail(NOW, "NOTE_SCHEDULE_FAILED");
+    waiting.retryOrFail(NOW, "NOTE_SCHEDULE_FAILED");
+    when(schedules.owned(3L, 7L)).thenReturn(Optional.of(waiting));
+    when(schedules.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    service().reschedule(7L, 3L, NOW.plus(Duration.ofHours(1)));
+
+    assertThat(waiting.getAttempts()).isZero();
+    assertThat(waiting.getRetryAt()).isNull();
   }
 
   @Test

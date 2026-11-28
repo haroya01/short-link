@@ -11,13 +11,16 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 // A draft that can no longer be posted stays, with its reason, instead of vanishing.
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NoteScheduleService {
@@ -98,19 +101,28 @@ public class NoteScheduleService {
           published++;
         }
       } catch (RuntimeException e) {
-        String code = e instanceof DomainException failed ? failed.code() : UNKNOWN_FAILURE;
-        transaction.executeWithoutResult(
-            status ->
-                schedules
-                    .findById(id)
-                    .ifPresent(
-                        row -> {
-                          row.fail(code);
-                          schedules.save(row);
-                        }));
+        if (e instanceof DomainException refused) {
+          change(id, row -> row.fail(refused.code()));
+        } else {
+          log.warn("scheduled note {} was not published and may be tried again", id, e);
+          Instant now = clock.instant();
+          change(id, row -> row.retryOrFail(now, UNKNOWN_FAILURE));
+        }
       }
     }
     return published;
+  }
+
+  private void change(Long id, Consumer<NoteScheduleEntity> change) {
+    transaction.executeWithoutResult(
+        status ->
+            schedules
+                .findById(id)
+                .ifPresent(
+                    row -> {
+                      change.accept(row);
+                      schedules.save(row);
+                    }));
   }
 
   private boolean publish(Long id) {

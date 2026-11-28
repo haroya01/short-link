@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Duration;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,6 +21,8 @@ public class NoteScheduleEntity extends BaseCreatedEntity {
 
   public static final int MAX_PENDING = 300;
   public static final int MAX_PER_DAY = 25;
+  public static final int MAX_ATTEMPTS = 7;
+  private static final Duration FIRST_RETRY_AFTER = Duration.ofMinutes(1);
 
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,6 +40,12 @@ public class NoteScheduleEntity extends BaseCreatedEntity {
   @Column(length = 64)
   private String failure;
 
+  @Column(nullable = false)
+  private int attempts;
+
+  @Column(name = "retry_at")
+  private Instant retryAt;
+
   public NoteScheduleEntity(Long userId, Instant publishAt, String draft) {
     this.userId = userId;
     this.publishAt = publishAt;
@@ -46,9 +55,21 @@ public class NoteScheduleEntity extends BaseCreatedEntity {
   public void moveTo(Instant at) {
     publishAt = at;
     failure = null;
+    attempts = 0;
+    retryAt = null;
   }
 
   public void fail(String code) {
     failure = code;
+    retryAt = null;
+  }
+
+  public void retryOrFail(Instant now, String code) {
+    attempts++;
+    if (attempts >= MAX_ATTEMPTS) {
+      fail(code);
+      return;
+    }
+    retryAt = now.plus(FIRST_RETRY_AFTER.multipliedBy(1L << (attempts - 1)));
   }
 }
