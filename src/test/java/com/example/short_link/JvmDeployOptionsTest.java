@@ -16,9 +16,10 @@ class JvmDeployOptionsTest {
   private static final Pattern OPTIONS =
       Pattern.compile("JAVA_TOOL_OPTIONS: \\$\\{JAVA_TOOL_OPTIONS-([^}]*)}");
   private static final String LOG_IN_THE_IMAGE = "file=/app/gc.log";
+  private static final String AS_ON_THE_SMALL_SERVER = "-XX:+NeverActAsServerClassMachine";
 
   @Test
-  void aJvmStartsWithTheOptionsComposePassesAndWritesTheGcLogTheyName(@TempDir Path dir)
+  void aJvmStartsOnG1WithTheOptionsComposePassesAndWritesTheGcLogTheyName(@TempDir Path dir)
       throws IOException, InterruptedException {
     Matcher options = OPTIONS.matcher(Files.readString(Path.of("deploy/docker-compose.yml")));
     assertThat(options.find())
@@ -29,7 +30,9 @@ class JvmDeployOptionsTest {
     Path output = dir.resolve("java.out");
     ProcessBuilder java =
         new ProcessBuilder(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-version")
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                AS_ON_THE_SMALL_SERVER,
+                "-version")
             .redirectErrorStream(true)
             .redirectOutput(output.toFile());
     java.environment()
@@ -44,6 +47,6 @@ class JvmDeployOptionsTest {
     assertThat(exited && process.exitValue() == 0)
         .as("java -version exited 0:%n%s", Files.readString(output))
         .isTrue();
-    assertThat(gcLog).content().contains("Heap Max Capacity");
+    assertThat(gcLog).content().contains("Using G1").contains("Heap Max Capacity");
   }
 }

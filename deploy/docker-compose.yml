@@ -84,9 +84,11 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      # GC·세이프포인트 기록. 파일 10개 × 10MB 로 돌려 쓰고, 컨테이너를 다시 만들면 사라진다.
-      # 서버 .env 에 JAVA_TOOL_OPTIONS= 를 빈 값으로 두면 꺼진다.
-      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS--Xlog:async -Xlog:gc*,safepoint:file=/app/gc.log:utctime,uptime,level,tags:filecount=10,filesize=10m}
+      # 수집기는 G1 로 정한다. 컨테이너 메모리가 1792MB 미만이면 JVM 이 스스로 Serial 을 고르는데, Serial 의
+      # full GC 는 스왑에 나간 힙을 앱을 세운 채로 읽는다. 그 뒤는 GC·세이프포인트 기록이다(파일 10개 × 10MB 로
+      # 돌려 쓰고, 컨테이너를 다시 만들면 사라진다). 서버 .env 에 JAVA_TOOL_OPTIONS= 를 빈 값으로 두면 둘 다
+      # 꺼져서 Serial 에 기록 없이 뜬다.
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS--XX:+UseG1GC -Xlog:async -Xlog:gc*,safepoint:file=/app/gc.log:utctime,uptime,level,tags:filecount=10,filesize=10m}
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-short_link}?useUnicode=true&characterEncoding=utf8&serverTimezone=${TZ:-Asia/Seoul}
       DB_USERNAME: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
