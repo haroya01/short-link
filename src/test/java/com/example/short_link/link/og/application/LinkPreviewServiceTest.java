@@ -7,11 +7,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.example.short_link.common.cache.CacheEvictions;
+import com.example.short_link.common.cleanup.PendingCleanups;
 import com.example.short_link.link.application.dto.OgMetadata;
 import com.example.short_link.link.og.application.dto.LinkPreview;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.Cache;
@@ -23,7 +25,13 @@ class LinkPreviewServiceTest {
   @Mock private OgScraper ogScraper;
   @Mock private CacheManager caches;
   @Mock private Cache cache;
-  @InjectMocks private LinkPreviewService service;
+  private LinkPreviewService service;
+
+  @BeforeEach
+  void aServiceOverTheCaches() {
+    service =
+        new LinkPreviewService(ogScraper, new CacheEvictions(caches, new PendingCleanups(10)));
+  }
 
   @Test
   void httpUrlMapsOgMetadata() {

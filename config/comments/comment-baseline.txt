@@ -41,6 +41,8 @@ src/main/java/com/example/short_link/campaign/domain/CampaignStatus.java=1
 src/main/java/com/example/short_link/campaign/infrastructure/persistence/CampaignUserDataEraser.java=2
 src/main/java/com/example/short_link/campaign/presentation/request/CampaignBatchUpdateRequest.java=1
 src/main/java/com/example/short_link/common/audit/AuditLogService.java=2
+src/main/java/com/example/short_link/common/cache/CacheEvictions.java=2
+src/main/java/com/example/short_link/common/cleanup/PendingCleanups.java=5
 src/main/java/com/example/short_link/common/collection/CollectionConnectionCleaner.java=3
 src/main/java/com/example/short_link/common/config/AsyncConfig.java=3
 src/main/java/com/example/short_link/common/config/ProdConfigGuard.java=4
@@ -264,7 +266,7 @@ src/main/java/com/example/short_link/link/access/application/TurnstileVerifier.j
 src/main/java/com/example/short_link/link/access/infrastructure/LinkPasswordAttemptLimiter.java=2
 src/main/java/com/example/short_link/link/access/presentation/PasswordUnlockController.java=1
 src/main/java/com/example/short_link/link/application/LinkAccountData.java=1
-src/main/java/com/example/short_link/link/application/LinkCacheEviction.java=3
+src/main/java/com/example/short_link/link/application/LinkCacheEviction.java=2
 src/main/java/com/example/short_link/link/application/ShortLinkDetector.java=1
 src/main/java/com/example/short_link/link/application/dto/CachedLink.java=1
 src/main/java/com/example/short_link/link/application/dto/ClickRecordedEvent.java=3
@@ -569,7 +571,6 @@ src/main/java/com/example/short_link/post/presentation/request/UpdatePostRequest
 src/main/java/com/example/short_link/post/webhook/application/dto/IssuedBlogWebhook.java=1
 src/main/java/com/example/short_link/post/webhook/domain/BlogWebhookEntity.java=1
 src/main/java/com/example/short_link/post/webhook/scheduler/BlogWebhookDispatcher.java=1
-src/main/java/com/example/short_link/profile/application/ProfileCacheEviction.java=2
 src/main/java/com/example/short_link/profile/application/PublicProfile.java=1
 src/main/java/com/example/short_link/profile/application/PublicProfileSnapshot.java=2
 src/main/java/com/example/short_link/profile/application/email/EmailFormConfig.java=1
@@ -617,7 +618,7 @@ src/main/java/com/example/short_link/user/application/write/DeviceTokenCommandSe
 src/main/java/com/example/short_link/user/application/write/FollowRequestUseCase.java=2
 src/main/java/com/example/short_link/user/application/write/FollowUseCase.java=2
 src/main/java/com/example/short_link/user/application/write/MobileExchangeCodeStore.java=2
-src/main/java/com/example/short_link/user/application/write/RefreshTokenStore.java=2
+src/main/java/com/example/short_link/user/application/write/RefreshTokenStore.java=6
 src/main/java/com/example/short_link/user/application/write/UserDeletionService.java=2
 src/main/java/com/example/short_link/user/application/write/WebPushSubscriptionCommandService.java=3
 src/main/java/com/example/short_link/user/config/AppleIdentityConfig.java=1

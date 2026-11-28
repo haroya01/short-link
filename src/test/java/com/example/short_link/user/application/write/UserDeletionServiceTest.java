@@ -16,12 +16,14 @@ import com.example.short_link.user.exception.UserException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -49,20 +51,35 @@ class UserDeletionServiceTest {
     ClickEventEntity click =
         clickEventRepository.save(
             ClickEventEntity.builder().linkId(link.linkId()).bot(false).build());
-    refreshTokenStore.save(user.getId(), "jti-1", Duration.ofMinutes(5));
     devices.register(user.getId(), "del-phone", "ios", null, "del-session");
 
     // deleteAccount is a soft delete — it just flags the row and revokes refresh tokens.
     // hardDelete is what the scheduled cleanup eventually runs to actually purge data.
     deletionService.deleteAccount(user.getId());
     assertThat(userRepository.findById(user.getId())).isPresent();
-    assertThat(refreshTokenStore.exists(user.getId(), "jti-1")).isFalse();
     assertThat(deviceTokens.findByToken("del-phone")).isEmpty();
 
     deletionService.hardDelete(user.getId());
     assertThat(userRepository.findById(user.getId())).isEmpty();
     assertThat(linkRepository.findByShortCode(new ShortCode("del0001"))).isEmpty();
     assertThat(jpaClickEventRepository.findById(click.getId())).isEmpty();
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void closingAnAccountRevokesItsSessionsOnceTheClosingCommits() {
+    String tag = UUID.randomUUID().toString().substring(0, 8);
+    UserEntity user =
+        userRepository.save(new UserEntity("del-" + tag + "@example.com", "google", tag));
+    refreshTokenStore.save(user.getId(), "jti-1", Duration.ofMinutes(5));
+    try {
+      deletionService.deleteAccount(user.getId());
+
+      assertThat(refreshTokenStore.exists(user.getId(), "jti-1")).isFalse();
+    } finally {
+      jdbc.update("DELETE FROM audit_log WHERE actor_user_id = ?", user.getId());
+      jdbc.update("DELETE FROM users WHERE id = ?", user.getId());
+    }
   }
 
   @Test

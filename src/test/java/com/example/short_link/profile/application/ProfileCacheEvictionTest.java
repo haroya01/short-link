@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.short_link.common.cache.CacheEvictions;
+import com.example.short_link.common.cleanup.PendingCleanups;
 import com.example.short_link.user.application.read.UserSummaryReader;
 import com.example.short_link.user.domain.UserEntity;
 import com.example.short_link.user.domain.repository.UserRepository;
@@ -21,7 +23,9 @@ class ProfileCacheEvictionTest {
   private final CacheManager cacheManager = mock(CacheManager.class);
   private final UserRepository userRepository = mock(UserRepository.class);
   private final ProfileCacheEviction eviction =
-      new ProfileCacheEviction(cacheManager, new UserSummaryReader(userRepository));
+      new ProfileCacheEviction(
+          new CacheEvictions(cacheManager, new PendingCleanups(10)),
+          new UserSummaryReader(userRepository));
 
   @Test
   void evictByUsernameNormalizesToLowerCase() {

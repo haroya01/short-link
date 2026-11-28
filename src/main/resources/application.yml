@@ -107,6 +107,9 @@ short-link:
     window-per-stream: 20ms
     max-window: 10s
     token-ttl: 10m
+  pending-cleanups:
+    max: ${PENDING_CLEANUPS_MAX:10000}
+    retry-every: PT5S
   pow:
     difficulty: ${POW_DIFFICULTY:3}
     enforce: ${POW_ENFORCE:true}
