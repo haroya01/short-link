@@ -3,6 +3,9 @@ package com.example.short_link.post.application.write;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.short_link.note.application.write.NoteComposer;
 import com.example.short_link.note.application.write.NoteDrafts;
@@ -22,6 +25,7 @@ import com.example.short_link.post.collection.domain.repository.CollectionReposi
 import com.example.short_link.post.domain.PostBlockType;
 import com.example.short_link.post.domain.PostEntity;
 import com.example.short_link.post.domain.repository.PostRepository;
+import com.example.short_link.user.application.JwtTokenService;
 import com.example.short_link.user.application.write.UserDeletionService;
 import com.example.short_link.user.domain.UserEntity;
 import com.example.short_link.user.domain.repository.UserRepository;
@@ -40,12 +44,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Tag("integration")
 class PublishRequiresUsernameIntegrationTest {
@@ -72,6 +80,8 @@ class PublishRequiresUsernameIntegrationTest {
   @Autowired private NoteComposer composer;
   @Autowired private NoteScheduleService noteSchedules;
   @Autowired private PublicFeedQueryService feed;
+  @Autowired private MockMvc mvc;
+  @Autowired private JwtTokenService jwt;
 
   private TransactionTemplate transactions;
   private String unique;
@@ -223,6 +233,31 @@ class PublishRequiresUsernameIntegrationTest {
     assertThat(taggedFeed())
         .extracting(item -> item.author().username())
         .containsExactlyInAnyOrder("host" + unique, "writer" + unique);
+  }
+
+  @Test
+  void theRefusalReachesTheClientAsAConflictWithItsOwnCode() throws Exception {
+    Long postId = prepare(PublicWrite.POST_PUBLISH);
+    String bearer = "Bearer " + jwt.createAccessToken(writerId, "USER");
+
+    mvc.perform(post("/api/v1/posts/" + postId + "/publish").header("Authorization", bearer))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("USERNAME_REQUIRED"))
+        .andExpect(jsonPath("$.detail").value("a username is required to publish"));
+    mvc.perform(
+            post("/api/v1/notes")
+                .header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"a note\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("USERNAME_REQUIRED"));
+    mvc.perform(
+            post("/api/v1/posts/" + hostPostId + "/comments")
+                .header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"a comment\"}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("USERNAME_REQUIRED"));
   }
 
   enum PublicWrite {

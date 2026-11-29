@@ -68,10 +68,12 @@ class PostEditConflictIntegrationTest {
     String unique = UUID.randomUUID().toString();
     userId =
         transactions.execute(
-            status ->
-                users
-                    .save(new UserEntity("edit-conflict-" + unique + "@x.com", "google", unique))
-                    .getId());
+            status -> {
+              UserEntity author =
+                  new UserEntity("edit-conflict-" + unique + "@x.com", "google", unique);
+              author.claimUsername("editconf" + unique.replace("-", "").substring(0, 12));
+              return users.save(author).getId();
+            });
     postId =
         transactions.execute(
             status -> posts.save(new PostEntity(userId, "edit-conflict", "Draft", "ko")).getId());

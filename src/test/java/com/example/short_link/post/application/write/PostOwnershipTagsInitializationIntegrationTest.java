@@ -32,8 +32,9 @@ class PostOwnershipTagsInitializationIntegrationTest {
 
   @Test
   void writeResponseIncludesTagsAfterDetachWithoutLoadingThemInOwnership() {
-    UserEntity author =
-        userRepository.save(new UserEntity("tags-owner@x.com", "google", "g-tags-owner"));
+    UserEntity owner = new UserEntity("tags-owner@x.com", "google", "g-tags-owner");
+    owner.claimUsername("tags-owner");
+    UserEntity author = userRepository.save(owner);
     PostEntity post = new PostEntity(author.getId(), "tagged-post", "Tagged Post", "ko");
     post.updateTags(List.of("spring", "jpa"));
     Long postId = postRepository.save(post).getId();

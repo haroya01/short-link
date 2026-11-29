@@ -60,10 +60,12 @@ class PostWriteViewCommitIntegrationTest {
     String unique = UUID.randomUUID().toString();
     userId =
         transaction.execute(
-            status ->
-                users
-                    .save(new UserEntity("write-view-" + unique + "@x.com", "google", unique))
-                    .getId());
+            status -> {
+              UserEntity author =
+                  new UserEntity("write-view-" + unique + "@x.com", "google", unique);
+              author.claimUsername("writevie" + unique.replace("-", "").substring(0, 12));
+              return users.save(author).getId();
+            });
   }
 
   @AfterEach
