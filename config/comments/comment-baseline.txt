@@ -319,6 +319,7 @@ src/main/java/com/example/short_link/link/redirect/presentation/RootRedirectCont
 src/main/java/com/example/short_link/link/redirect/presentation/helper/LinkHtmlRenderer.java=1
 src/main/java/com/example/short_link/link/redirect/presentation/helper/LinkPreviewRenderer.java=1
 src/main/java/com/example/short_link/link/redirect/presentation/helper/VisitHandoff.java=1
+src/main/java/com/example/short_link/link/redirect/presentation/helper/VisitorLocale.java=1
 src/main/java/com/example/short_link/link/safety/application/LinkSafetyRescanner.java=1
 src/main/java/com/example/short_link/link/safety/application/SafeBrowsingClient.java=2
 src/main/java/com/example/short_link/link/safety/application/UrlThreatLookup.java=6
