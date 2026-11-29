@@ -1,6 +1,9 @@
 package com.example.short_link.link.redirect.presentation;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -8,6 +11,7 @@ import com.example.short_link.link.domain.LinkEntity;
 import com.example.short_link.link.domain.repository.LinkRepository;
 import com.example.short_link.user.domain.UserEntity;
 import com.example.short_link.user.domain.repository.UserRepository;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,5 +105,44 @@ class RedirectControllerEdgeTest {
     UserEntity user = userRepository.save(new UserEntity("o@x.com", "google", "g-eo"));
     repository.save(new LinkEntity("https://example.com", "edge008", user.getId(), null));
     mvc.perform(get("/edge008")).andExpect(status().isFound());
+  }
+
+  @Test
+  void aCodeNobodyMadeAnswersInTheVisitorsLanguageWithAWayToTheHome() throws Exception {
+    mvc.perform(get("/edgenone1").header("Accept-Language", "ko-KR,ko;q=0.9,en-US;q=0.8"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("<html lang=\"ko\">")))
+        .andExpect(content().string(containsString("찾을 수 없는 링크예요")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "<a class=\"stay\" href=\"http://localhost:3001/ko\">kurl 홈으로</a>")));
+  }
+
+  @Test
+  void theLanguageChosenOnTheWebWinsOverAnEnglishBrowserOnAMissingCode() throws Exception {
+    mvc.perform(
+            get("/edgenone2")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .cookie(new Cookie("NEXT_LOCALE", "ko")))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("찾을 수 없는 링크예요")))
+        .andExpect(header().stringValues("Vary", hasItems("Accept-Language", "Cookie")));
+    mvc.perform(get("/edgenone2").header("Accept-Language", "en-US,en;q=0.9"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("Link not found")))
+        .andExpect(
+            content().string(containsString("href=\"http://localhost:3001/en\">Go to kurl</a>")));
+  }
+
+  @Test
+  void aRequestThatNamesNoLanguageWeHaveGetsEnglish() throws Exception {
+    mvc.perform(get("/edgenone3"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("<html lang=\"en\">")));
+    mvc.perform(get("/edgenone3").header("Accept-Language", "de-DE,de;q=0.9"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().string(containsString("<html lang=\"en\">")));
   }
 }

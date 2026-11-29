@@ -70,7 +70,8 @@ class PasswordUnlockControllerTest {
           new VisitHandoff(new ClientAppClassifier(), HTML),
           operatorMarkers);
 
-  private static final LinkHtmlRenderer HTML = new LinkHtmlRenderer(messageSource());
+  private static final LinkHtmlRenderer HTML =
+      new LinkHtmlRenderer(messageSource(), "https://kurl.test");
 
   private static MessageSource messageSource() {
     var ms = new ResourceBundleMessageSource();

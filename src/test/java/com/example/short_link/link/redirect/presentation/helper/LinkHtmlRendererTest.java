@@ -33,7 +33,8 @@ class LinkHtmlRendererTest {
     return ms;
   }
 
-  private final LinkHtmlRenderer renderer = new LinkHtmlRenderer(messageSource());
+  private final LinkHtmlRenderer renderer =
+      new LinkHtmlRenderer(messageSource(), "https://kurl.test");
 
   @Test
   void passwordPrompt_withSiteKey_rendersTurnstileWidgetAndScript() {
@@ -133,6 +134,45 @@ class LinkHtmlRendererTest {
   @Test
   void notFoundPage_is404() {
     assertThat(renderer.notFoundPageResponse(KO).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
+  void aMissingLinkLeadsToTheKurlHomeInTheLanguageOfThePage() {
+    assertThat(notFound(renderer, KO))
+        .contains("</p><a class=\"stay\" href=\"https://kurl.test/ko\">kurl 홈으로</a></main>");
+    assertThat(notFound(renderer, Locale.ENGLISH))
+        .contains("<a class=\"stay\" href=\"https://kurl.test/en\">Go to kurl</a>");
+    assertThat(notFound(renderer, Locale.JAPANESE))
+        .contains("<a class=\"stay\" href=\"https://kurl.test/ja\">kurl ホームへ</a>");
+    assertThat(notFound(renderer, Locale.of("vi")))
+        .contains("<a class=\"stay\" href=\"https://kurl.test/vi\">Đến trang chủ kurl</a>");
+    assertThat(notFound(renderer, Locale.of("hi")))
+        .contains("<a class=\"stay\" href=\"https://kurl.test/hi\">kurl के होम पर जाएँ</a>");
+  }
+
+  @Test
+  void theHomeAddressIsJoinedWithOneSlashHoweverItIsConfigured() {
+    LinkHtmlRenderer trailing = new LinkHtmlRenderer(messageSource(), "https://kurl.test/");
+
+    assertThat(notFound(trailing, KO)).contains("href=\"https://kurl.test/ko\"");
+  }
+
+  @Test
+  void onlyTheMissingLinkPageCarriesTheHomeLink() {
+    for (LinkErrorCode other :
+        List.of(
+            LinkErrorCode.LINK_EXPIRED,
+            LinkErrorCode.LINK_VIEW_LIMIT_EXCEEDED,
+            LinkErrorCode.LINK_DISABLED)) {
+      assertThat(new String(renderer.visitorErrorPage(KO, other).getBody(), StandardCharsets.UTF_8))
+          .doesNotContain("<a ");
+    }
+  }
+
+  private static String notFound(LinkHtmlRenderer renderer, Locale locale) {
+    return new String(
+        renderer.visitorErrorPage(locale, LinkErrorCode.LINK_NOT_FOUND).getBody(),
+        StandardCharsets.UTF_8);
   }
 
   @Test
@@ -342,7 +382,7 @@ class LinkHtmlRendererTest {
   @Test
   void responsesVaryByLanguage() {
     assertThat(renderer.notFoundPageResponse(KO).getHeaders().getFirst("Vary"))
-        .isEqualTo("Accept-Language");
+        .isEqualTo("Accept-Language, Cookie");
   }
 
   @Test

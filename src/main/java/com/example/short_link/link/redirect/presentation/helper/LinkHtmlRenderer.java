@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -23,7 +23,6 @@ import org.springframework.stereotype.Component;
  * zoom.
  */
 @Component
-@RequiredArgsConstructor
 public class LinkHtmlRenderer {
 
   private static final String STYLE =
@@ -99,6 +98,16 @@ public class LinkHtmlRenderer {
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC);
 
   private final MessageSource messages;
+  private final String homeUrl;
+
+  public LinkHtmlRenderer(
+      MessageSource messages, @Value("${short-link.frontend-base-url}") String frontendBaseUrl) {
+    this.messages = messages;
+    this.homeUrl =
+        frontendBaseUrl.endsWith("/")
+            ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1)
+            : frontendBaseUrl;
+  }
 
   /** Canonical kurl mark — same geometry as the web Logo (components/common/logo.tsx) and iOS. */
   private static String markSvg() {
@@ -136,11 +145,23 @@ public class LinkHtmlRenderer {
   }
 
   private String notice(Locale locale, String key) {
+    return notice(locale, key, "");
+  }
+
+  private String notice(Locale locale, String key, String after) {
     String title = text(locale, key + ".title");
     return page(
         locale,
         title,
-        "<h1>" + escape(title) + "</h1><p>" + escape(text(locale, key + ".body")) + "</p>");
+        "<h1>" + escape(title) + "</h1><p>" + escape(text(locale, key + ".body")) + "</p>" + after);
+  }
+
+  private String homeLink(Locale locale) {
+    return "<a class=\"stay\" href=\""
+        + escape(homeUrl + "/" + locale.getLanguage())
+        + "\">"
+        + escape(text(locale, "visitor.notFound.home"))
+        + "</a>";
   }
 
   public ResponseEntity<byte[]> expiredPageResponse(Locale locale, String message) {
@@ -160,7 +181,7 @@ public class LinkHtmlRenderer {
   }
 
   public ResponseEntity<byte[]> notFoundPageResponse(Locale locale) {
-    return htmlResponse(HttpStatus.NOT_FOUND, notice(locale, "visitor.notFound"));
+    return htmlResponse(HttpStatus.NOT_FOUND, notice(locale, "visitor.notFound", homeLink(locale)));
   }
 
   public ResponseEntity<byte[]> viewLimitPageResponse(Locale locale) {
@@ -487,7 +508,7 @@ public class LinkHtmlRenderer {
     headers.setContentType(MediaType.parseMediaType("text/html; charset=utf-8"));
     headers.setContentLength(length);
     headers.set("X-Robots-Tag", "noindex, nofollow");
-    headers.set(HttpHeaders.VARY, "Accept-Language");
+    headers.set(HttpHeaders.VARY, "Accept-Language, Cookie");
     return headers;
   }
 }
