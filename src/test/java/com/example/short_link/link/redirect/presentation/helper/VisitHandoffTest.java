@@ -23,7 +23,7 @@ class VisitHandoffTest {
     ms.setBasename("messages");
     ms.setDefaultEncoding("UTF-8");
     ms.setFallbackToSystemLocale(false);
-    return new LinkHtmlRenderer(ms);
+    return new LinkHtmlRenderer(ms, "https://kurl.test");
   }
 
   private static RedirectOutcome.Redirect to(String url, boolean openInBrowser) {

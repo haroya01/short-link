@@ -50,7 +50,7 @@ public class PasswordUnlockController {
       @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage,
       HttpServletRequest req) {
     String outcome = "error";
-    Locale locale = VisitorLocale.resolve(acceptLanguage);
+    Locale locale = VisitorLocale.resolve(req, acceptLanguage);
     try {
       PasswordUnlockResult unlocked =
           unlockUseCase.execute(

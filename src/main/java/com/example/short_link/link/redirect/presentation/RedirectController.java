@@ -72,7 +72,7 @@ public class RedirectController {
       HttpServletRequest req) {
     Timer.Sample sample = Timer.start(meterRegistry);
     String outcome = "error";
-    Locale locale = VisitorLocale.resolve(acceptLanguage);
+    Locale locale = VisitorLocale.resolve(req, acceptLanguage);
     try {
       ResponseEntity<?> response =
           handleRedirect(shortCode, src, post, referrer, userAgent, acceptLanguage, locale, req);
