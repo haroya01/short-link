@@ -240,4 +240,12 @@ public class UserEntity extends BaseCreatedEntity {
   public boolean canWriteAt(Instant now) {
     return !isBanned() && !isSuspendedAt(now);
   }
+
+  public boolean hasUsername() {
+    return username != null && !username.isBlank();
+  }
+
+  public boolean canPublishAt(Instant now) {
+    return canWriteAt(now) && hasUsername();
+  }
 }

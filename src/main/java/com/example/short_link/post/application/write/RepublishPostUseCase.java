@@ -24,7 +24,7 @@ public class RepublishPostUseCase {
   @Transactional
   public PostView execute(RepublishPostCommand cmd) {
     PostEntity post = postOwnership.requireOwnedForUpdate(cmd.userId(), cmd.postId());
-    moderation.requireCanWrite(cmd.userId());
+    moderation.requireCanPublish(cmd.userId());
     accessSettings.requireStillInRoom(post);
     post.republish();
     PostEntity saved = postRepository.save(post);

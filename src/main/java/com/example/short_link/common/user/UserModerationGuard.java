@@ -6,4 +6,8 @@ public interface UserModerationGuard {
   void requireCanWrite(Long userId);
 
   boolean canWrite(Long userId);
+
+  void requireCanPublish(Long userId);
+
+  boolean canPublish(Long userId);
 }

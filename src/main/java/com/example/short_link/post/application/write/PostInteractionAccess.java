@@ -33,12 +33,12 @@ public class PostInteractionAccess {
   private final PostAccessPolicy access;
 
   public PostEntity requireCommentablePost(PostViewer reader, Long postId) {
-    moderation.requireCanWrite(reader.viewerId());
+    moderation.requireCanPublish(reader.viewerId());
     return readablePost(postId, reader, PostErrorCode.COMMENT_BLOCKED);
   }
 
   public PostHighlightEntity requireReplyableHighlight(PostViewer reader, Long highlightId) {
-    moderation.requireCanWrite(reader.viewerId());
+    moderation.requireCanPublish(reader.viewerId());
     PostHighlightEntity highlight =
         highlights
             .findById(highlightId)
@@ -50,8 +50,8 @@ public class PostInteractionAccess {
     return highlight;
   }
 
-  public PostEntity requireInteractablePost(PostViewer reader, Long postId) {
-    moderation.requireCanWrite(reader.viewerId());
+  public PostEntity requireHighlightablePost(PostViewer reader, Long postId) {
+    moderation.requireCanPublish(reader.viewerId());
     return readablePost(postId, reader, PostErrorCode.POST_INTERACTION_BLOCKED);
   }
 

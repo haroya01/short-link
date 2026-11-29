@@ -3,12 +3,15 @@ package com.example.short_link.post.collection.application.write;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.short_link.common.event.CollectionConnectedEvent;
 import com.example.short_link.common.note.NoteBodyReader;
+import com.example.short_link.common.user.UserModerationGuard;
 import com.example.short_link.post.collection.application.CollectionUnlistedUrls;
 import com.example.short_link.post.collection.domain.CollectionConnectionEntity;
 import com.example.short_link.post.collection.domain.CollectionEntity;
@@ -22,6 +25,8 @@ import com.example.short_link.post.domain.repository.PostHighlightRepository;
 import com.example.short_link.post.domain.repository.PostRepository;
 import com.example.short_link.post.exception.PostErrorCode;
 import com.example.short_link.post.exception.PostException;
+import com.example.short_link.user.exception.UserErrorCode;
+import com.example.short_link.user.exception.UserException;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +49,7 @@ class CollectionCommandServiceTest {
   @Mock private PostHighlightRepository highlightRepository;
   @Mock private NoteBodyReader noteBodies;
   @Mock private ApplicationEventPublisher events;
+  @Mock private UserModerationGuard moderation;
 
   private CollectionCommandService service;
 
@@ -57,7 +63,8 @@ class CollectionCommandServiceTest {
             highlightRepository,
             noteBodies,
             events,
-            new CollectionUnlistedUrls("https://blog.kurl.test"));
+            new CollectionUnlistedUrls("https://blog.kurl.test"),
+            moderation);
   }
 
   private CollectionEntity collection(long id, long ownerId, CollectionVisibility visibility) {
@@ -338,6 +345,52 @@ class CollectionCommandServiceTest {
     service.connect(new ConnectBlockCommand(1L, 10L, ConnectionBlockType.POST, 5L, null));
 
     verify(events, never()).publishEvent(any(CollectionConnectedEvent.class));
+  }
+
+  @Test
+  void aPublicCollectionIsMadeEditedAndGrownOnlyByAnAccountThatMayPublish() {
+    UserException denied = new UserException(UserErrorCode.USERNAME_REQUIRED);
+    doThrow(denied).when(moderation).requireCanPublish(1L);
+    when(collectionRepository.findById(10L))
+        .thenReturn(Optional.of(collection(10L, 1L, CollectionVisibility.PRIVATE)));
+    when(collectionRepository.findById(11L))
+        .thenReturn(Optional.of(collection(11L, 1L, CollectionVisibility.PUBLIC)));
+
+    assertThatThrownBy(
+            () ->
+                service.create(
+                    new CreateCollectionCommand(
+                        1L, "느린 사고", null, CollectionVisibility.PUBLIC, false)))
+        .isSameAs(denied);
+    assertThatThrownBy(
+            () ->
+                service.edit(
+                    new EditCollectionCommand(
+                        1L, 10L, "느린 사고", null, CollectionVisibility.PUBLIC, null)))
+        .isSameAs(denied);
+    assertThatThrownBy(
+            () ->
+                service.connect(
+                    new ConnectBlockCommand(1L, 11L, ConnectionBlockType.POST, 5L, null)))
+        .isSameAs(denied);
+
+    verify(collectionRepository, never()).save(any());
+    verifyNoInteractions(connectionRepository, postRepository, events);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = CollectionVisibility.class,
+      names = {"UNLISTED", "PRIVATE"})
+  void aCollectionThatIsNotPublicAsksNothingOfItsOwner(CollectionVisibility visibility) {
+    when(collectionRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(collectionRepository.findById(10L))
+        .thenReturn(Optional.of(collection(10L, 1L, CollectionVisibility.PUBLIC)));
+
+    service.create(new CreateCollectionCommand(1L, "느린 사고", null, visibility, false));
+    service.edit(new EditCollectionCommand(1L, 10L, "느린 사고", null, visibility, null));
+
+    verifyNoInteractions(moderation);
   }
 
   @Test
