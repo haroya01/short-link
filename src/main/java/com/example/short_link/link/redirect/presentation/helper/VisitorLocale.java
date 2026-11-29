@@ -8,8 +8,7 @@ import org.springframework.web.util.WebUtils;
 
 public final class VisitorLocale {
 
-  // The web app on the same host writes the language a person picked into this cookie.
-  static final String CHOSEN_LANGUAGE_COOKIE = "NEXT_LOCALE";
+  static final String WEB_LANGUAGE_COOKIE = "NEXT_LOCALE";
 
   private static final List<Locale> SUPPORTED =
       List.of(
@@ -22,7 +21,7 @@ public final class VisitorLocale {
   private VisitorLocale() {}
 
   public static Locale resolve(HttpServletRequest request, String acceptLanguage) {
-    Cookie chosen = WebUtils.getCookie(request, CHOSEN_LANGUAGE_COOKIE);
+    Cookie chosen = WebUtils.getCookie(request, WEB_LANGUAGE_COOKIE);
     return chosenOrPreferred(chosen == null ? null : chosen.getValue(), acceptLanguage);
   }
 
