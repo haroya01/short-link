@@ -41,8 +41,9 @@ class PostWriteStressTest {
   @Autowired private UserRepository userRepository;
 
   private String token(String seed) {
-    UserEntity user = userRepository.save(new UserEntity(seed + "@x.com", "google", seed));
-    return jwt.createAccessToken(user.getId(), "USER");
+    UserEntity user = new UserEntity(seed + "@x.com", "google", seed);
+    user.claimUsername(seed);
+    return jwt.createAccessToken(userRepository.save(user).getId(), "USER");
   }
 
   private long createDraft(String token, String slug) throws Exception {

@@ -2,6 +2,7 @@ package com.example.short_link.post.collection.application.write;
 
 import com.example.short_link.common.event.CollectionConnectedEvent;
 import com.example.short_link.common.note.NoteBodyReader;
+import com.example.short_link.common.user.UserModerationGuard;
 import com.example.short_link.post.application.access.PostAccessPolicy;
 import com.example.short_link.post.collection.application.CollectionTargets;
 import com.example.short_link.post.collection.application.CollectionUnlistedUrls;
@@ -40,9 +41,11 @@ public class CollectionCommandService {
   private final NoteBodyReader noteBodies;
   private final ApplicationEventPublisher events;
   private final CollectionUnlistedUrls unlistedUrls;
+  private final UserModerationGuard moderation;
 
   @Transactional
   public CollectionEntity create(CreateCollectionCommand cmd) {
+    requireMayShow(cmd.userId(), cmd.visibility());
     return collectionRepository.save(
         new CollectionEntity(
             cmd.userId(), cmd.title(), cmd.description(), cmd.visibility(), cmd.ordered()));
@@ -69,6 +72,7 @@ public class CollectionCommandService {
   @Transactional
   public CollectionEntity edit(EditCollectionCommand cmd) {
     CollectionEntity collection = ownedCollection(cmd.userId(), cmd.collectionId());
+    requireMayShow(cmd.userId(), cmd.visibility());
     collection.edit(cmd.title(), cmd.description(), cmd.visibility());
     if (cmd.ordered() != null) collection.order(cmd.ordered());
     return collection;
@@ -77,6 +81,7 @@ public class CollectionCommandService {
   @Transactional
   public CollectionConnectionEntity connect(ConnectBlockCommand cmd) {
     CollectionEntity collection = ownedCollection(cmd.userId(), cmd.collectionId());
+    requireMayShow(cmd.userId(), collection.getVisibility());
     requireTargetExists(cmd.userId(), cmd.blockType(), cmd.refId());
 
     List<CollectionConnectionEntity> existing =
@@ -202,6 +207,12 @@ public class CollectionCommandService {
     CollectionEntity collection = ownedCollection(userId, collectionId);
     // 연결 행은 FK ON DELETE CASCADE 로 함께 사라진다.
     collectionRepository.delete(collection);
+  }
+
+  private void requireMayShow(Long userId, CollectionVisibility visibility) {
+    if (visibility == CollectionVisibility.PUBLIC) {
+      moderation.requireCanPublish(userId);
+    }
   }
 
   private CollectionEntity ownedCollection(Long userId, Long collectionId) {

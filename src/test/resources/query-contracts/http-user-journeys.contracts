@@ -268,12 +268,14 @@
 @junit | curation-partial-reorder-denied | 2 | 0 | 0 | 0 | 2
 @junit | curation-path-after-target-deletion | 5 | 0 | 0 | 0 | 5
 @junit | curation-private-path-create | 0 | 1 | 0 | 0 | 1
-@junit | curation-publish-path | 2 | 0 | 1 | 0 | 3
-@junit | curation-reconnect-updates-explanation | 3 | 0 | 1 | 0 | 4
+# Making a path PUBLIC, and every write into a PUBLIC collection (here and in the removal
+# steps), first reads the curator: an account without a username may not show a collection.
+@junit | curation-publish-path | 3 | 0 | 1 | 0 | 4
+@junit | curation-reconnect-updates-explanation | 4 | 0 | 1 | 0 | 5
 @junit | curation-reorder-connections | 2 | 0 | 2 | 0 | 4
 @junit | curation-second-collection-delete | 1 | 0 | 0 | 1 | 2
-@junit | curation-second-curator-collection | 0 | 1 | 0 | 0 | 1
-@junit | curation-second-curator-connect-shared-post | 7 | 2 | 0 | 0 | 9
+@junit | curation-second-curator-collection | 1 | 1 | 0 | 0 | 2
+@junit | curation-second-curator-connect-shared-post | 8 | 2 | 0 | 0 | 10
 @junit | curation-source-body-write | 3 | 1 | 1 | 0 | 5
 @junit | curation-source-highlight-create | 8 | 2 | 0 | 0 | 10
 @junit | curation-source-post-create | 2 | 1 | 0 | 0 | 3
@@ -811,12 +813,12 @@
 @junit | removal-live-comment | 9 | 2 | 0 | 0 | 11
 @junit | removal-live-comment-like | 11 | 2 | 0 | 0 | 13
 @junit | removal-live-highlight | 6 | 1 | 0 | 0 | 7
-@junit | removal-live-highlight-connection | 10 | 2 | 0 | 0 | 12
+@junit | removal-live-highlight-connection | 11 | 2 | 0 | 0 | 13
 @junit | removal-live-highlight-reply | 9 | 2 | 0 | 0 | 11
 @junit | removal-live-like | 8 | 1 | 1 | 0 | 10
-@junit | removal-live-post-connection | 7 | 2 | 0 | 0 | 9
+@junit | removal-live-post-connection | 8 | 2 | 0 | 0 | 10
 @junit | removal-live-read | 2 | 1 | 0 | 0 | 3
-@junit | removal-retained-reader-collection | 0 | 1 | 0 | 0 | 1
+@junit | removal-retained-reader-collection | 1 | 1 | 0 | 0 | 2
 @junit | schedule-author-creates-draft | 2 | 1 | 0 | 0 | 3
 @junit | schedule-author-selects-future-time | 3 | 0 | 1 | 0 | 4
 @junit | schedule-author-writes-body | 3 | 1 | 1 | 0 | 5

@@ -48,10 +48,11 @@ class PostNumberingIntegrationTest {
     String unique = UUID.randomUUID().toString();
     authorId =
         transactions.execute(
-            status ->
-                users
-                    .save(new UserEntity("number-" + unique + "@x.com", "google", unique))
-                    .getId());
+            status -> {
+              UserEntity author = new UserEntity("number-" + unique + "@x.com", "google", unique);
+              author.claimUsername("number" + unique.replace("-", "").substring(0, 12));
+              return users.save(author).getId();
+            });
   }
 
   @AfterEach

@@ -22,7 +22,7 @@ public class SchedulePostUseCase {
   @Transactional
   public PostView execute(SchedulePostCommand cmd) {
     PostEntity post = postOwnership.requireOwnedForUpdate(cmd.userId(), cmd.postId());
-    moderation.requireCanWrite(cmd.userId());
+    moderation.requireCanPublish(cmd.userId());
     accessSettings.requireStillInRoom(post);
     numbering.numberIfClientMade(post);
     post.schedule(cmd.scheduledAt());

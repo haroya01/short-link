@@ -26,9 +26,9 @@ public class PublishScheduledPostUseCase {
     PostEntity post = postRepository.findByIdForUpdate(postId).orElse(null);
     // The work list may be stale: another worker published, the author cancelled, or rescheduled.
     if (post == null || !post.isScheduled() || post.getScheduledAt().isAfter(now)) return false;
-    if (!moderation.canWrite(post.getUserId())) {
+    if (!moderation.canPublish(post.getUserId())) {
       log.info(
-          "scheduled publish withheld, author cannot write: postId={}, userId={}",
+          "scheduled publish withheld, author cannot publish: postId={}, userId={}",
           postId,
           post.getUserId());
       post.backToDraft();

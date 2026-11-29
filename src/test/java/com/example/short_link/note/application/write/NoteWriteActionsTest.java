@@ -284,7 +284,7 @@ class NoteWriteActionsTest {
                     .quotingPost(5L)
                     .build());
 
-    verify(moderation).requireCanWrite(7L);
+    verify(moderation).requireCanPublish(7L);
     @SuppressWarnings("unchecked")
     ArgumentCaptor<List<NoteMediaEntity>> rows = ArgumentCaptor.forClass(List.class);
     verify(media).saveAll(rows.capture());

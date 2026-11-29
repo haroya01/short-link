@@ -35,7 +35,7 @@ class PublishScheduledPostUseCaseTest {
     PostEntity post = scheduledPost();
     Instant now = post.getScheduledAt();
     when(posts.findByIdForUpdate(1L)).thenReturn(Optional.of(post));
-    when(moderation.canWrite(post.getUserId())).thenReturn(true);
+    when(moderation.canPublish(post.getUserId())).thenReturn(true);
 
     assertThat(
             new PublishScheduledPostUseCase(
@@ -80,7 +80,7 @@ class PublishScheduledPostUseCaseTest {
     PostEntity post = scheduledPost();
     post.updateTitle("");
     when(posts.findByIdForUpdate(1L)).thenReturn(Optional.of(post));
-    when(moderation.canWrite(post.getUserId())).thenReturn(true);
+    when(moderation.canPublish(post.getUserId())).thenReturn(true);
 
     assertThatThrownBy(
             () ->
@@ -94,10 +94,10 @@ class PublishScheduledPostUseCaseTest {
   }
 
   @Test
-  void anAuthorWhoCannotWriteHasTheScheduleReturnedToDraftInsteadOfPublished() {
+  void anAuthorWhoCannotPublishHasTheScheduleReturnedToDraftInsteadOfPublished() {
     PostEntity post = scheduledPost();
     when(posts.findByIdForUpdate(1L)).thenReturn(Optional.of(post));
-    when(moderation.canWrite(post.getUserId())).thenReturn(false);
+    when(moderation.canPublish(post.getUserId())).thenReturn(false);
 
     assertThat(
             new PublishScheduledPostUseCase(

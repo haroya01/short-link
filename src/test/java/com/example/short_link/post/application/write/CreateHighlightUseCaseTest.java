@@ -232,7 +232,7 @@ class CreateHighlightUseCaseTest {
   @Test
   void moderatedReaderCannotCreateAHighlight() {
     UserException denied = new UserException(UserErrorCode.ACCOUNT_SUSPENDED);
-    doThrow(denied).when(moderation).requireCanWrite(1L);
+    doThrow(denied).when(moderation).requireCanPublish(1L);
 
     assertThatThrownBy(
             () ->

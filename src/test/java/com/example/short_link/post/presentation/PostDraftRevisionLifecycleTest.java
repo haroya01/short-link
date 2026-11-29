@@ -70,7 +70,9 @@ class PostDraftRevisionLifecycleTest {
       """;
 
   private String token(String seed) {
-    UserEntity user = userRepository.save(new UserEntity(seed + "@x.com", "google", seed));
+    UserEntity writer = new UserEntity(seed + "@x.com", "google", seed);
+    writer.claimUsername(seed);
+    UserEntity user = userRepository.save(writer);
     return jwt.createAccessToken(user.getId(), "USER");
   }
 

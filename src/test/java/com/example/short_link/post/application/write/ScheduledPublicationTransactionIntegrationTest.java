@@ -68,10 +68,11 @@ class ScheduledPublicationTransactionIntegrationTest {
     String unique = UUID.randomUUID().toString();
     userId =
         transactions.execute(
-            status ->
-                users
-                    .save(new UserEntity("schedule-" + unique + "@x.com", "google", unique))
-                    .getId());
+            status -> {
+              UserEntity author = new UserEntity("schedule-" + unique + "@x.com", "google", unique);
+              author.claimUsername("schedule" + unique.replace("-", "").substring(0, 12));
+              return users.save(author).getId();
+            });
     publications.events.clear();
   }
 

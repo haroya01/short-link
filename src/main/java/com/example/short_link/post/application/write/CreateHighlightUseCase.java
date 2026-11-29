@@ -28,7 +28,7 @@ public class CreateHighlightUseCase {
 
   @Transactional
   public HighlightRef execute(CreateHighlightCommand cmd, PostViewer reader) {
-    PostEntity post = access.requireInteractablePost(reader, cmd.postId());
+    PostEntity post = access.requireHighlightablePost(reader, cmd.postId());
 
     String quote =
         cmd.quote().length() > PostHighlightEntity.MAX_QUOTE

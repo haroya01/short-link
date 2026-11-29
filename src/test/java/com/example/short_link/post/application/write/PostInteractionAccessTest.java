@@ -46,12 +46,18 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PostInteractionAccessTest {
 
   private enum Interaction {
-    COMMENT,
-    HIGHLIGHT,
-    HIGHLIGHT_REPLY,
-    POST_LIKE,
-    COMMENT_LIKE,
-    HIGHLIGHT_REPLY_LIKE
+    COMMENT(true),
+    HIGHLIGHT(true),
+    HIGHLIGHT_REPLY(true),
+    POST_LIKE(false),
+    COMMENT_LIKE(false),
+    HIGHLIGHT_REPLY_LIKE(false);
+
+    private final boolean showsItsWriter;
+
+    Interaction(boolean showsItsWriter) {
+      this.showsItsWriter = showsItsWriter;
+    }
   }
 
   @Mock private PostRepository posts;
@@ -73,7 +79,11 @@ class PostInteractionAccessTest {
   @EnumSource(Interaction.class)
   void moderationIsCheckedBeforeLookingUpPublicContent(Interaction interaction) {
     UserException denial = new UserException(UserErrorCode.ACCOUNT_BANNED);
-    doThrow(denial).when(moderation).requireCanWrite(9L);
+    if (interaction.showsItsWriter) {
+      doThrow(denial).when(moderation).requireCanPublish(9L);
+    } else {
+      doThrow(denial).when(moderation).requireCanWrite(9L);
+    }
 
     assertThatThrownBy(() -> access(interaction)).isSameAs(denial);
     verifyNoInteractions(posts, comments, highlights, replies, blocks);
@@ -241,7 +251,7 @@ class PostInteractionAccessTest {
     switch (interaction) {
       case COMMENT -> access.requireCommentablePost(PostViewer.of(9L), 42L);
       case HIGHLIGHT_REPLY -> access.requireReplyableHighlight(PostViewer.of(9L), 50L);
-      case HIGHLIGHT -> access.requireInteractablePost(PostViewer.of(9L), 42L);
+      case HIGHLIGHT -> access.requireHighlightablePost(PostViewer.of(9L), 42L);
       case POST_LIKE -> access.requireInteractablePostForUpdate(PostViewer.of(9L), 42L);
       case COMMENT_LIKE -> access.requireLikeableComment(PostViewer.of(9L), 60L);
       case HIGHLIGHT_REPLY_LIKE -> access.requireLikeableHighlightReply(PostViewer.of(9L), 70L);

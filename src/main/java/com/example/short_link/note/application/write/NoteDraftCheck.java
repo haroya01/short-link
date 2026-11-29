@@ -52,7 +52,7 @@ class NoteDraftCheck {
   record Audience(NoteVisibility requested, NoteReplyPolicy replyPolicy, Long roomId) {}
 
   Checked check(Long userId, NoteDraft draft) {
-    moderation.requireCanWrite(userId);
+    moderation.requireCanPublish(userId);
     Text text = text(draft);
     NoteVisibility requested = visibility(draft.visibility());
     NoteEntity parent = parent(userId, draft.inReplyToId());
