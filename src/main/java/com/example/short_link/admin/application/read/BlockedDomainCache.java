@@ -1,12 +1,11 @@
 package com.example.short_link.admin.application.read;
 
 import com.example.short_link.admin.domain.repository.BlockedDomainRepository;
+import com.example.short_link.common.cache.CacheEvictions;
 import com.example.short_link.common.transaction.AfterCommit;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +19,7 @@ public class BlockedDomainCache {
   public static final String CACHE_KEY = "all";
 
   private final BlockedDomainRepository repository;
-  private final CacheManager cacheManager;
+  private final CacheEvictions evictions;
 
   @Cacheable(value = CACHE_NAME, key = "'" + CACHE_KEY + "'")
   @Transactional(readOnly = true)
@@ -33,10 +32,7 @@ public class BlockedDomainCache {
   }
 
   public void evictNow() {
-    Cache cache = cacheManager.getCache(CACHE_NAME);
-    if (cache != null) {
-      cache.evictIfPresent(CACHE_KEY);
-    }
+    evictions.evict(CACHE_NAME, CACHE_KEY);
   }
 
   public record BlockedDomains(List<String> domains) {

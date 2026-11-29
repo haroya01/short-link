@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -76,21 +77,33 @@ class ApiKeyModerationIntegrationTest {
   }
 
   @Test
-  void banningRevokesEveryKeyAndEndsEverySession() {
+  void banningRevokesEveryKey() {
     UserEntity user = newUser();
     UserEntity bystander = newUser();
     String first = apiKeys.issue(user.getId(), "one").rawKey();
     String second = apiKeys.issue(user.getId(), "two").rawKey();
     String othersKey = apiKeys.issue(bystander.getId(), "other").rawKey();
-    String jti = UUID.randomUUID().toString();
-    refreshTokens.save(user.getId(), jti, Duration.ofDays(1));
 
     moderation.ban(1L, user.getId());
 
     assertThat(apiKeys.resolve(first)).isEmpty();
     assertThat(apiKeys.resolve(second)).isEmpty();
     assertThat(apiKeys.resolve(othersKey)).isPresent();
-    assertThat(refreshTokens.exists(user.getId(), jti)).isFalse();
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void banningEndsEverySessionOnceTheBanCommits() {
+    UserEntity user = newUser();
+    String jti = UUID.randomUUID().toString();
+    refreshTokens.save(user.getId(), jti, Duration.ofDays(1));
+    try {
+      moderation.ban(1L, user.getId());
+
+      assertThat(refreshTokens.exists(user.getId(), jti)).isFalse();
+    } finally {
+      userRepository.deleteById(user.getId());
+    }
   }
 
   private UserEntity newUser() {

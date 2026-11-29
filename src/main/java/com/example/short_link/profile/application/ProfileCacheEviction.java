@@ -1,42 +1,28 @@
 package com.example.short_link.profile.application;
 
+import com.example.short_link.common.cache.CacheEvictions;
 import com.example.short_link.common.cache.ProfileCacheInvalidator;
 import com.example.short_link.common.transaction.AfterCommit;
 import com.example.short_link.common.user.Usernames;
 import com.example.short_link.user.application.read.UserSummary;
 import com.example.short_link.user.application.read.UserSummaryReader;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class ProfileCacheEviction implements ProfileCacheInvalidator {
 
   public static final String CACHE_NAME = "public-profile-page";
 
-  private final CacheManager cacheManager;
+  private final CacheEvictions evictions;
   private final UserSummaryReader users;
 
   @Override
   public void evictByUsername(String username) {
     if (username == null || username.isBlank()) return;
     String key = Usernames.canonical(username);
-    AfterCommit.run(() -> evictCommittedProfile(key));
-  }
-
-  private void evictCommittedProfile(String key) {
-    try {
-      Cache cache = cacheManager.getCache(CACHE_NAME);
-      // Wait for removal so a read after commit cannot race an asynchronous Redis eviction.
-      if (cache != null) cache.evictIfPresent(key);
-    } catch (RuntimeException failure) {
-      // 캐시 장애로 이미 커밋된 쓰기를 실패 응답으로 바꾸지 않는다.
-      log.warn("public profile cache eviction failed: {}", failure.toString());
-    }
+    AfterCommit.run(() -> evictions.evict(CACHE_NAME, key));
   }
 
   @Override

@@ -6,7 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.short_link.common.cache.CacheEvictions;
 import com.example.short_link.common.cache.ProfileCacheInvalidator;
+import com.example.short_link.common.cleanup.PendingCleanups;
 import com.example.short_link.link.application.LinkCacheEviction;
 import com.example.short_link.link.application.dto.OgMetadata;
 import com.example.short_link.link.application.properties.OgFetchProperties;
@@ -18,6 +20,7 @@ import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
 
 class LinkOgFetchServiceRetryTest {
@@ -36,7 +39,8 @@ class LinkOgFetchServiceRetryTest {
             scraper,
             repo,
             new SimpleMeterRegistry(),
-            new LinkCacheEviction(new NoOpCacheManager(), mock(ProfileCacheInvalidator.class)),
+            new LinkCacheEviction(
+                evictionsOn(new NoOpCacheManager()), mock(ProfileCacheInvalidator.class)),
             new OgFetchProperties(3, 30, true));
 
     listener.refresh(new ShortCode("retry001"), "https://example.com/x");
@@ -59,7 +63,8 @@ class LinkOgFetchServiceRetryTest {
             scraper,
             repo,
             new SimpleMeterRegistry(),
-            new LinkCacheEviction(new NoOpCacheManager(), mock(ProfileCacheInvalidator.class)),
+            new LinkCacheEviction(
+                evictionsOn(new NoOpCacheManager()), mock(ProfileCacheInvalidator.class)),
             new OgFetchProperties(3, 30, true));
 
     listener.refresh(new ShortCode("retry002"), "https://example.com/x");
@@ -91,5 +96,9 @@ class LinkOgFetchServiceRetryTest {
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private static CacheEvictions evictionsOn(CacheManager cacheManager) {
+    return new CacheEvictions(cacheManager, new PendingCleanups(10));
   }
 }

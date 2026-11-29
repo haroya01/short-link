@@ -29,6 +29,6 @@ public interface JpaNoteScheduleRepository extends JpaRepository<NoteScheduleEnt
 
   @Query(
       "select s.id from NoteScheduleEntity s where s.failure is null and s.publishAt <= :now"
-          + " order by s.publishAt")
+          + " and (s.retryAt is null or s.retryAt <= :now) order by s.publishAt")
   List<Long> findDue(@Param("now") Instant now, Pageable page);
 }

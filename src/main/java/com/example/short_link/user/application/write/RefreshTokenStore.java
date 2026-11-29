@@ -11,6 +11,10 @@ public interface RefreshTokenStore {
   // that removed the token gets true, and by then every other caller can already see the marker.
   boolean consume(Long userId, String jti, Duration graceTtl);
 
+  // delete, deleteAllForUser and endSession never fail the caller: a revocation the store could not
+  // take is retried until it does, and deleteAllForUser waits for the transaction around it to
+  // commit. save and consume apply the user's waiting revocations first, so none lands on a newer
+  // token.
   void delete(Long userId, String jti);
 
   void deleteAllForUser(Long userId);

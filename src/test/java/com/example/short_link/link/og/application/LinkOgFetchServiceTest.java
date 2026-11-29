@@ -7,7 +7,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.short_link.common.cache.CacheEvictions;
 import com.example.short_link.common.cache.ProfileCacheInvalidator;
+import com.example.short_link.common.cleanup.PendingCleanups;
 import com.example.short_link.link.application.LinkCacheEviction;
 import com.example.short_link.link.application.dto.OgMetadata;
 import com.example.short_link.link.application.properties.OgFetchProperties;
@@ -44,7 +46,7 @@ class LinkOgFetchServiceTest {
             scraper,
             repository,
             new SimpleMeterRegistry(),
-            new LinkCacheEviction(cacheManager, mock(ProfileCacheInvalidator.class)),
+            new LinkCacheEviction(evictionsOn(cacheManager), mock(ProfileCacheInvalidator.class)),
             new OgFetchProperties(3, 30, true));
 
     listener.refresh(new ShortCode("abc1234"), "https://example.com/x");
@@ -74,7 +76,8 @@ class LinkOgFetchServiceTest {
             scraper,
             repository,
             new SimpleMeterRegistry(),
-            new LinkCacheEviction(new NoOpCacheManager(), mock(ProfileCacheInvalidator.class)),
+            new LinkCacheEviction(
+                evictionsOn(new NoOpCacheManager()), mock(ProfileCacheInvalidator.class)),
             new OgFetchProperties(1, 30, true));
 
     listener.refresh(new ShortCode("zzz1234"), "https://example.com/none");
@@ -97,7 +100,8 @@ class LinkOgFetchServiceTest {
             scraper,
             repository,
             new SimpleMeterRegistry(),
-            new LinkCacheEviction(new NoOpCacheManager(), mock(ProfileCacheInvalidator.class)),
+            new LinkCacheEviction(
+                evictionsOn(new NoOpCacheManager()), mock(ProfileCacheInvalidator.class)),
             new OgFetchProperties(3, 30, true));
 
     listener.refresh(new ShortCode("gone1234"), "https://example.com/x");
@@ -129,5 +133,9 @@ class LinkOgFetchServiceTest {
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private static CacheEvictions evictionsOn(CacheManager cacheManager) {
+    return new CacheEvictions(cacheManager, new PendingCleanups(10));
   }
 }

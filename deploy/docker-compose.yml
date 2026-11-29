@@ -133,6 +133,9 @@ services:
       REMOTE_MEDIA_CACHE_ENABLED: ${REMOTE_MEDIA_CACHE_ENABLED:-false}
       # 실시간 스트림(노트 답글·댓글·방) 서버 전체 상한 — application.yml 기본값과 같게. 0 이면 모두 새로고침으로 받는다.
       LIVE_MAX_STREAMS: ${LIVE_MAX_STREAMS:-500}
+      # Redis 가 받지 못한 캐시 비우기·세션 무효화를 앱 메모리에 두는 상한 — application.yml 기본값과 같게.
+      # 0 이면 남기지 않고 버린다(다시 시도하지 않는다).
+      PENDING_CLEANUPS_MAX: ${PENDING_CLEANUPS_MAX:-10000}
       # 웹(blog.kurl.me/revalidate)의 같은 값과 맞춘다. 비어 있으면 공개 글이 바뀌어도 웹에 알리지 않는다.
       WEB_REVALIDATE_SECRET: ${WEB_REVALIDATE_SECRET:-}
       SENTRY_DSN: ${SENTRY_DSN:-}

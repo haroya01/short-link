@@ -1,5 +1,7 @@
 package com.example.short_link.user.infrastructure;
 
+import com.example.short_link.common.cleanup.PendingCleanups;
+import com.example.short_link.common.transaction.AfterCommit;
 import com.example.short_link.user.application.write.RefreshTokenStore;
 import java.time.Duration;
 import java.util.HashSet;
@@ -31,9 +33,11 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
           Long.class);
 
   private final StringRedisTemplate redis;
+  private final PendingCleanups revocations;
 
   @Override
   public void save(Long userId, String jti, Duration ttl) {
+    revocations.settle(owner(userId));
     redis.opsForValue().set(key(userId, jti), "1", ttl);
   }
 
@@ -44,6 +48,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public boolean consume(Long userId, String jti, Duration graceTtl) {
+    revocations.settle(owner(userId));
     Long consumed =
         redis.execute(
             CONSUME,
@@ -54,7 +59,7 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public void delete(Long userId, String jti) {
-    redis.delete(key(userId, jti));
+    revocations.run(owner(userId), "token " + jti, () -> redis.delete(key(userId, jti)));
   }
 
   @Override
@@ -64,7 +69,10 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public void endSession(Long userId, String sessionId, Duration ttl) {
-    redis.opsForValue().set(endedKey(userId, sessionId), "1", ttl);
+    revocations.run(
+        owner(userId),
+        "session " + sessionId,
+        () -> redis.opsForValue().set(endedKey(userId, sessionId), "1", ttl));
   }
 
   @Override
@@ -74,6 +82,10 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
 
   @Override
   public void deleteAllForUser(Long userId) {
+    AfterCommit.run(() -> revocations.run(owner(userId), "all", () -> deleteAll(userId)));
+  }
+
+  private void deleteAll(Long userId) {
     Set<String> toDelete = new HashSet<>();
     ScanOptions opts =
         ScanOptions.scanOptions().match(userPrefix(userId) + "*").count(SCAN_BATCH).build();
@@ -85,6 +97,10 @@ public class RedisRefreshTokenStore implements RefreshTokenStore {
     if (!toDelete.isEmpty()) {
       redis.delete(toDelete);
     }
+  }
+
+  private static String owner(Long userId) {
+    return "sessions of user " + userId;
   }
 
   private String key(Long userId, String jti) {
