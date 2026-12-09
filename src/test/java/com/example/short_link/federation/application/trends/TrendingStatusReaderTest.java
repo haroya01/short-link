@@ -282,4 +282,46 @@ class TrendingStatusReaderTest {
       assertThat(read(left)).isEmpty();
     }
   }
+
+  @Test
+  void aReplyReadFromAThreadAnswersTheGivenPostAndKeepsItsAuthor() {
+    String parent = "https://mastodon.example/users/bob/statuses/1";
+    ObjectNode reply = status("https://mastodon.example/users/alice/statuses/3", "alice");
+    reply.put("in_reply_to_id", "1");
+
+    RemoteNoteParser.Parsed answer = reader.answer(reply, parent).orElseThrow();
+
+    assertThat(answer.uri()).isEqualTo("https://mastodon.example/users/alice/statuses/3");
+    assertThat(answer.inReplyToUri()).isEqualTo(parent);
+    assertThat(answer.body()).isEqualTo("hello");
+    assertThat(answer.visibility().listed()).isTrue();
+    assertThat(answer.publishedAt()).isEqualTo(Instant.parse("2026-10-16T13:48:01.441Z"));
+
+    ObjectNode undated = status("https://mastodon.example/users/alice/statuses/3", "alice");
+    undated.put("created_at", "yesterday");
+    ObjectNode overlong = status("https://mastodon.example/" + "x".repeat(500), "alice");
+    ObjectNode nameless = status("https://mastodon.example/users/alice/statuses/3", "alice");
+    nameless.remove("uri");
+    ObjectNode anonymous = status("https://mastodon.example/users/alice/statuses/3", "alice");
+    ((ObjectNode) anonymous.get("account")).remove("uri");
+    for (ObjectNode left : List.of(undated, overlong, nameless, anonymous)) {
+      assertThat(reader.answer(left, parent)).isEmpty();
+    }
+  }
+
+  @Test
+  void anAccountConsentsOnlyWhenItAsksToBeFoundAndDidNotOptOut() {
+    String uri = "https://mastodon.example/users/alice/statuses/3";
+    ObjectNode noBot = status(uri, "alice");
+    ((ObjectNode) noBot.get("account")).put("note", "<p>hi #nobot</p>");
+    ObjectNode unindexed = status(uri, "alice");
+    ((ObjectNode) unindexed.get("account")).put("noindex", true);
+    ObjectNode unsaid = status(uri, "alice");
+    ((ObjectNode) unsaid.get("account")).remove("discoverable");
+
+    assertThat(TrendingStatusReader.consents(status(uri, "alice").get("account"))).isTrue();
+    assertThat(TrendingStatusReader.consents(noBot.get("account"))).isFalse();
+    assertThat(TrendingStatusReader.consents(unindexed.get("account"))).isFalse();
+    assertThat(TrendingStatusReader.consents(unsaid.get("account"))).isFalse();
+  }
 }

@@ -11,8 +11,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.short_link.common.federation.RemoteHistory;
+import com.example.short_link.common.federation.RemoteThreads;
 import com.example.short_link.note.application.read.NoteFeedView;
 import com.example.short_link.note.application.read.NoteQueryService;
+import com.example.short_link.note.application.read.NoteThreadView;
+import com.example.short_link.note.application.read.NoteView;
+import com.example.short_link.note.application.read.NoteViewFixtures;
 import com.example.short_link.note.application.read.PageAsk;
 import com.example.short_link.note.application.write.NoteComposer;
 import com.example.short_link.note.application.write.NoteDrafts;
@@ -44,6 +48,7 @@ class NoteControllerTest {
   @MockitoBean private NoteImages images;
   @MockitoBean private NoteFeedSettingsService feedSettings;
   @MockitoBean private RemoteHistory remoteHistory;
+  @MockitoBean private RemoteThreads remoteThreads;
 
   @Test
   void anAccountElsewhereHasItsHistoryFilledInBeforeItsFirstPageOnly() throws Exception {
@@ -62,6 +67,24 @@ class NoteControllerTest {
         .andExpect(status().isOk());
     verify(remoteHistory, times(1)).fillIn(any(), any());
     verify(query).byRemoteActor(7L, 42L, new PageAsk(1, 20));
+  }
+
+  @Test
+  void openingANoteFromElsewhereSaysSoAndOpeningOneWrittenHereDoesNot() throws Exception {
+    when(query.thread(any(), eq(5L), eq(NoteQueryService.MAX_REPLIES)))
+        .thenReturn(thread(NoteViewFixtures.fromElsewhere(5L)));
+    when(query.thread(any(), eq(6L), eq(NoteQueryService.MAX_REPLIES)))
+        .thenReturn(thread(NoteViewFixtures.note(6L, "hi", null, null, 0L)));
+
+    mvc.perform(get("/api/v1/public/notes/5")).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/public/notes/6")).andExpect(status().isOk());
+
+    verify(remoteThreads).opened(5L);
+    verify(remoteThreads, times(1)).opened(any());
+  }
+
+  private static NoteThreadView thread(NoteView note) {
+    return new NoteThreadView(note, null, List.of(), List.of(), null, 0, false, null);
   }
 
   @Test
