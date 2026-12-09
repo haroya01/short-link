@@ -161,6 +161,21 @@ class NotePageReaderAdapter implements NotePageReader {
     return replies;
   }
 
+  private static final String SINCE_COUNTED = "IFNULL(a.created_at > r.counted_at, 0)";
+
+  private static String counted(String noteId) {
+    return " LEFT JOIN remote_note_reach r ON r.note_id = " + noteId;
+  }
+
+  private static String origin(String kind, String column) {
+    return " UNION ALL SELECT note_id, '"
+        + kind
+        + "', 0, 0, "
+        + column
+        + " FROM remote_note_reach"
+        + " WHERE note_id IN (:ids) AND gone_at IS NULL AND counted_at IS NOT NULL";
+  }
+
   @Override
   public Map<Long, NoteStats> stats(Collection<Long> noteIds) {
     Map<Long, NoteStats> stats = new HashMap<>();
@@ -169,20 +184,34 @@ class NotePageReaderAdapter implements NotePageReader {
     }
     List<?> rows =
         em.createNativeQuery(
-                "SELECT s.note_id, s.kind, COUNT(*) FROM ("
-                    + "SELECT in_reply_to_id AS note_id, 'REPLY' AS kind FROM note"
-                    + " WHERE in_reply_to_id IN (:ids) AND reply_hidden_at IS NULL"
-                    + " UNION ALL SELECT q.quoted_note_id, 'QUOTE' FROM note x"
+                "SELECT s.note_id, s.kind, GREATEST(SUM(s.here), SUM(s.origin) + SUM(s.since))"
+                    + " FROM (SELECT a.in_reply_to_id AS note_id, 'REPLY' AS kind, 1 AS here, "
+                    + SINCE_COUNTED
+                    + " AS since, 0 AS origin FROM note a"
+                    + counted("a.in_reply_to_id")
+                    + " WHERE a.in_reply_to_id IN (:ids) AND a.reply_hidden_at IS NULL"
+                    + " UNION ALL SELECT q.quoted_note_id, 'QUOTE', 1, 0, 0 FROM note x"
                     + " JOIN note q ON q.quoted_note_id = x.id WHERE x.id IN (:ids) AND "
                     + NoteAccessSql.onSideOf("q", "x.room_id")
-                    + " UNION ALL SELECT e.note_id, 'QUOTE' FROM note x"
+                    + " UNION ALL SELECT e.note_id, 'QUOTE', 1, 0, 0 FROM note x"
                     + " JOIN post_note_quote e ON e.note_id = x.id"
                     + " JOIN posts p ON p.id = e.post_id WHERE x.id IN (:ids) AND "
                     + PostAccessSql.onSideOf("p", "x.room_id")
-                    + " UNION ALL SELECT note_id, 'LIKE' FROM note_like WHERE note_id IN (:ids)"
-                    + " UNION ALL SELECT note_id, 'REPOST' FROM note_repost WHERE note_id IN (:ids)"
-                    + " UNION ALL SELECT note_id, IF(kind = 'LIKE', 'LIKE', 'REPOST')"
+                    + " UNION ALL SELECT a.note_id, 'LIKE', 1, "
+                    + SINCE_COUNTED
+                    + ", 0 FROM note_like a"
+                    + counted("a.note_id")
+                    + " WHERE a.note_id IN (:ids)"
+                    + " UNION ALL SELECT a.note_id, 'REPOST', 1, "
+                    + SINCE_COUNTED
+                    + ", 0 FROM note_repost a"
+                    + counted("a.note_id")
+                    + " WHERE a.note_id IN (:ids)"
+                    + " UNION ALL SELECT note_id, IF(kind = 'LIKE', 'LIKE', 'REPOST'), 1, 0, 0"
                     + " FROM note_remote_reaction WHERE note_id IN (:ids)"
+                    + origin("REPLY", "replies")
+                    + origin("LIKE", "likes")
+                    + origin("REPOST", "reposts")
                     + ") s GROUP BY s.note_id, s.kind")
             .setParameter("ids", noteIds)
             .getResultList();

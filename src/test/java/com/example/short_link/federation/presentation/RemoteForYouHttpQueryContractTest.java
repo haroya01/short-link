@@ -143,6 +143,8 @@ class RemoteForYouHttpQueryContractTest extends AccountHttpJourneySupport {
                 Map.of("Accept-Language", "ja-JP,ja;q=0.9"),
                 200));
     assertThat(uris(anonymous)).containsExactly(uri("rin", 102), uri("yui", 103));
+    assertThat(anonymous.path("items").get(0).path("likeCount").asLong()).isEqualTo(50);
+    assertThat(anonymous.path("items").get(1).path("likeCount").asLong()).isEqualTo(3);
     assertThat(anonymous.path("items").get(1).path("linkPreview").path("url").asString())
         .isEqualTo("https://www.youtube.com/watch?v=abc");
     assertThat(anonymous.path("items").get(1).path("linkPreview").path("title").asString())

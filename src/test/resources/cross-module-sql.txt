@@ -67,6 +67,7 @@ note -> federation	com/example/short_link/note/infrastructure/persistence/NoteFe
 note -> federation	com/example/short_link/note/infrastructure/persistence/NoteFeedReaderAdapter.java	federation_relayed_note
 note -> federation	com/example/short_link/note/infrastructure/persistence/NoteFeedReaderAdapter.java	federation_remote_actor
 note -> federation	com/example/short_link/note/infrastructure/persistence/NoteFeedReaderAdapter.java	user_domain_block
+note -> federation	com/example/short_link/note/infrastructure/persistence/NotePageReaderAdapter.java	remote_note_reach
 note -> federation	com/example/short_link/note/infrastructure/persistence/NotePeopleReaderAdapter.java	federation_following
 note -> federation	com/example/short_link/note/infrastructure/persistence/NotePeopleReaderAdapter.java	federation_remote_actor
 note -> federation	com/example/short_link/note/infrastructure/persistence/NoteSql.java	federation_remote_actor
