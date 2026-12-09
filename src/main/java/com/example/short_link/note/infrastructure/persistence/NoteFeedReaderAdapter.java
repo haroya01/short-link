@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import org.hibernate.query.NativeQuery;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -36,6 +37,9 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
           + " WHERE tr.note_id = n.id AND tr.thread_note_id IS NOT NULL)";
 
   @PersistenceContext private EntityManager em;
+
+  @Value("${short-link.federation.for-you.per-author:3}")
+  private int poolPerAuthor;
 
   // Without the forced indexes MySQL walks the primary key backwards through every reply and
   // received note above the page, since a small LIMIT makes it prefer the id order. Each source
@@ -144,33 +148,59 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
         .getResultList();
   }
 
+  private static final String POOL_COLUMNS =
+      "id, remote_actor_id, domain, language, created_at, uri, received_at";
+  private static final String FOLLOWED_BY_VIEWER =
+      " EXISTS (SELECT 1 FROM federation_following ff WHERE ff.user_id = :viewer"
+          + " AND ff.remote_actor_id = n.remote_actor_id AND ff.accepted_at IS NOT NULL)";
+
+  private static String pooled(boolean withFollowed, boolean perAuthor) {
+    String nth =
+        ", ROW_NUMBER() OVER (PARTITION BY n.remote_actor_id ORDER BY n.id DESC) AS nth"
+            + (withFollowed ? "," + FOLLOWED_BY_VIEWER + " AS followed" : "");
+    String kept =
+        "SELECT n.id, n.remote_actor_id, a.domain, n.language, n.created_at, n.uri,"
+            + " r.received_at"
+            + (perAuthor ? nth : "")
+            + " FROM federation_relayed_note r STRAIGHT_JOIN note n ON n.id = r.note_id"
+            + " JOIN federation_remote_actor a ON a.id = n.remote_actor_id"
+            + " WHERE r.received_at >= :since AND r.received_at <= :until"
+            + " AND n.created_at >= :since AND "
+            + notReply("n")
+            + " AND "
+            + NoteAccessSql.listed("n")
+            + heardNote("n")
+            + unlimited("n")
+            + inLanguages("n")
+            + " AND n.content_warning IS NULL AND NOT n.marked_sensitive"
+            + (withFollowed ? "" : " AND NOT" + FOLLOWED_BY_VIEWER);
+    if (!perAuthor) {
+      return kept + " ORDER BY r.note_id DESC";
+    }
+    return "SELECT "
+        + POOL_COLUMNS
+        + " FROM ("
+        + kept
+        + ") p WHERE p.nth <= :perAuthor"
+        + (withFollowed ? " OR p.followed" : "")
+        + " ORDER BY p.id DESC";
+  }
+
   @Override
-  @SuppressWarnings("unchecked")
   public List<RemotePoolRow> remotePool(
       Long viewerId, Instant since, Instant until, int limit, boolean withFollowed) {
+    return remotePool(viewerId, since, until, limit, withFollowed, poolPerAuthor);
+  }
+
+  @SuppressWarnings("unchecked")
+  List<RemotePoolRow> remotePool(
+      Long viewerId, Instant since, Instant until, int limit, boolean withFollowed, int perAuthor) {
+    Query pool = em.createNativeQuery(pooled(withFollowed, perAuthor > 0));
+    if (perAuthor > 0) {
+      pool.setParameter("perAuthor", perAuthor);
+    }
     List<Object[]> rows =
-        em.createNativeQuery(
-                "SELECT n.id, n.remote_actor_id, a.domain, n.language, n.created_at, n.uri,"
-                    + " r.received_at"
-                    + " FROM federation_relayed_note r STRAIGHT_JOIN note n ON n.id = r.note_id"
-                    + " JOIN federation_remote_actor a ON a.id = n.remote_actor_id"
-                    + " WHERE r.received_at >= :since AND r.received_at <= :until"
-                    + " AND n.created_at >= :since AND "
-                    + notReply("n")
-                    + " AND "
-                    + NoteAccessSql.listed("n")
-                    + heardNote("n")
-                    + unlimited("n")
-                    + inLanguages("n")
-                    + " AND n.content_warning IS NULL AND NOT n.marked_sensitive"
-                    + (withFollowed
-                        ? ""
-                        : " AND NOT EXISTS (SELECT 1 FROM federation_following ff"
-                            + " WHERE ff.user_id = :viewer"
-                            + " AND ff.remote_actor_id = n.remote_actor_id"
-                            + " AND ff.accepted_at IS NOT NULL)")
-                    + " ORDER BY r.note_id DESC")
-            .setParameter("since", since)
+        pool.setParameter("since", since)
             .setParameter("until", until)
             .setParameter("viewer", viewer(viewerId))
             .setParameter("now", Instant.now())
