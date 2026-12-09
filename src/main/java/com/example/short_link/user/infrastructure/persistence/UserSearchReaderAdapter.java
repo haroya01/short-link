@@ -19,7 +19,7 @@ class UserSearchReaderAdapter implements UserSearchReader {
           + " (f.id IS NOT NULL), (r.id IS NOT NULL), u.id FROM users u"
           + " LEFT JOIN user_follow f ON f.follower_id = :viewer AND f.following_id = u.id"
           + " LEFT JOIN follow_request r ON r.follower_id = :viewer AND r.following_id = u.id"
-          + " WHERE (u.username LIKE :prefix OR u.display_name LIKE :contains)"
+          + " WHERE (u.username LIKE :contains OR u.display_name LIKE :contains)"
           + " AND u.deleted_at IS NULL AND u.username IS NOT NULL"
           + " AND u.moderation_status <> 'BANNED'"
           + " AND NOT (u.moderation_status = 'SUSPENDED' AND u.suspended_until > :now)"

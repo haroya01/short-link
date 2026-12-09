@@ -120,7 +120,10 @@ class UserSearchIntegrationTest {
             token + "lck",
             token + "mut",
             token + "old",
-            displayName);
+            displayName,
+            "f1" + token,
+            "f2" + token,
+            "v" + token);
     assertThat(view.hasNext()).isFalse();
   }
 
@@ -140,7 +143,10 @@ class UserSearchIntegrationTest {
             token + "mut",
             token + "old",
             followedName,
-            displayName);
+            displayName,
+            "f1" + token,
+            "f2" + token,
+            "v" + token);
     assertThat(view.items()).noneMatch(i -> i.following() || i.requested());
   }
 
@@ -168,13 +174,41 @@ class UserSearchIntegrationTest {
 
     assertThat(names(first)).containsExactly(token, followedName, token + "big", token + "aaa");
     assertThat(first.hasNext()).isTrue();
-    assertThat(names(last)).containsExactly(displayName);
+    assertThat(names(last)).containsExactly(displayName, "f1" + token, "f2" + token, "v" + token);
     assertThat(last.hasNext()).isFalse();
   }
 
   @Test
+  void aHandleIsFoundByLettersAnywhereInItAfterTheOnesThatStartWithThem() {
+    String mid = "m" + UUID.randomUUID().toString().replace("-", "").substring(0, 7);
+    user("ho" + mid + "ng", u -> {});
+    user("ho" + mid, u -> {});
+    user(mid + "zz", u -> {});
+    user(mid, u -> {});
+    user("p" + mid.substring(1, 6) + "x", u -> u.updateDisplayName("The " + mid));
+    user("ho" + mid + "del", UserEntity::softDelete);
+    user("ho" + mid + "ban", UserEntity::ban);
+
+    assertThat(names(search.search(null, mid, 0, 20)))
+        .containsExactly(
+            mid, mid + "zz", "ho" + mid, "ho" + mid + "ng", "p" + mid.substring(1, 6) + "x");
+    assertThat(names(search.search(viewer, "o" + mid.toUpperCase(), 0, 20)))
+        .containsExactly("ho" + mid, "ho" + mid + "ng");
+    assertThat(names(search.search(viewer, "o" + mid + "n", 0, 20)))
+        .containsExactly("ho" + mid + "ng");
+  }
+
+  @Test
   void wildcardsMatchOnlyThemselves() {
+    String under = "u" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+    user("a_b" + under, u -> {});
+    user("axb" + under, u -> {});
+
     assertThat(search.search(viewer, "_" + token.substring(1), 0, 20).items()).isEmpty();
     assertThat(search.search(viewer, token.substring(0, 3) + "%big", 0, 20).items()).isEmpty();
+    assertThat(search.search(viewer, "%" + token.substring(1), 0, 20).items()).isEmpty();
+    assertThat(names(search.search(viewer, "_b" + under, 0, 20))).containsExactly("a_b" + under);
+    assertThat(names(search.search(viewer, "b" + under, 0, 20)))
+        .containsExactly("a_b" + under, "axb" + under);
   }
 }
