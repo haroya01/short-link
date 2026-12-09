@@ -56,9 +56,7 @@ class TrendingStatusReader {
         || !"public".equals(text(status.get("visibility")))
         || status.hasNonNull("reblog")
         || status.hasNonNull("in_reply_to_id")
-        || !account.path("discoverable").asBoolean(false)
-        || account.path("noindex").asBoolean(false)
-        || NO_BOT.matcher(account.path("note").asString("")).find()) {
+        || !consents(account)) {
       return Optional.empty();
     }
     String username = username(text(account.get("acct")), server);
@@ -109,6 +107,25 @@ class TrendingStatusReader {
             domain,
             object,
             object.has("quote") && "accepted".equals(text(status.path("quote").get("state")))));
+  }
+
+  static boolean consents(JsonNode account) {
+    return account.path("discoverable").asBoolean(false)
+        && !account.path("noindex").asBoolean(false)
+        && !NO_BOT.matcher(account.path("note").asString("")).find();
+  }
+
+  Optional<RemoteNoteParser.Parsed> answer(JsonNode status, String inReplyTo) {
+    String uri = text(status.get("uri"));
+    String actorUri = text(status.path("account").get("uri"));
+    if (uri == null || uri.length() > MAX_URI || actorUri == null) {
+      return Optional.empty();
+    }
+    ObjectNode object = object(status, uri);
+    object.put("attributedTo", actorUri);
+    object.put("inReplyTo", inReplyTo);
+    RemoteNoteParser.Parsed parsed = parser.parse(object, object);
+    return parsed.publishedAt() == null ? Optional.empty() : Optional.of(parsed);
   }
 
   private ObjectNode object(JsonNode status, String uri) {

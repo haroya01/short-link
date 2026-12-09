@@ -268,6 +268,15 @@ short-link:
       per-round: 200
       pause: 1s
       patience: 5s
+    replies:
+      enabled: ${FEDERATION_REPLIES_ENABLED:false}
+      per-day: ${FEDERATION_REPLIES_PER_DAY:300}
+      per-thread: ${FEDERATION_REPLIES_PER_THREAD:20}
+      authors-per-day: ${FEDERATION_REPLIES_AUTHORS_PER_DAY:500}
+      cooldown: ${FEDERATION_REPLIES_COOLDOWN:6h}
+      pause: 1s
+      patience: 5s
+      queue: 100
     seen:
       flush-every: PT5S
       max-buffered: 50000

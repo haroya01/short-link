@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -76,6 +77,20 @@ class RemoteNoteReachRepositoryAdapter implements RemoteNoteReachRepository {
         },
         uris.toArray());
     return ids;
+  }
+
+  @Override
+  public Optional<Thread> threadWithMoreReplies(Long noteId) {
+    return jdbcTemplate
+        .query(
+            "SELECT r.ask_host, r.ask_id, n.uri FROM remote_note_reach r"
+                + " JOIN note n ON n.id = r.note_id"
+                + " WHERE r.note_id = ? AND r.ask_host IS NOT NULL AND r.gone_at IS NULL"
+                + " AND r.replies > (SELECT COUNT(*) FROM note a WHERE a.in_reply_to_id = r.note_id)",
+            (row, at) -> new Thread(noteId, row.getString(1), row.getString(2), row.getString(3)),
+            noteId)
+        .stream()
+        .findFirst();
   }
 
   @Override

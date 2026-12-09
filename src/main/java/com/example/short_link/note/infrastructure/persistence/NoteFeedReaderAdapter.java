@@ -31,6 +31,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 class NoteFeedReaderAdapter implements NoteFeedReader {
 
+  private static final String NOT_A_THREADS_ANSWER =
+      " AND NOT EXISTS (SELECT 1 FROM federation_relayed_note tr"
+          + " WHERE tr.note_id = n.id AND tr.thread_note_id IS NOT NULL)";
+
   @PersistenceContext private EntityManager em;
 
   // Without the forced indexes MySQL walks the primary key backwards through every reply and
@@ -566,7 +570,10 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
   @SuppressWarnings("unchecked")
   public List<NoteEntity> tagged(String tag, Long viewerId, int offset, int limit) {
     return em.createNativeQuery(
-            "SELECT n.*" + carryingTag() + " ORDER BY g.note_id DESC LIMIT :limit OFFSET :offset",
+            "SELECT n.*"
+                + carryingTag()
+                + NOT_A_THREADS_ANSWER
+                + " ORDER BY g.note_id DESC LIMIT :limit OFFSET :offset",
             NoteEntity.class)
         .setParameter("tag", tag)
         .setParameter("viewer", viewer(viewerId))
@@ -583,6 +590,7 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
         em.createNativeQuery(
                 "SELECT n.id, n.uri, n.created_at"
                     + carryingTag()
+                    + NOT_A_THREADS_ANSWER
                     + " AND g.note_id < :before ORDER BY g.note_id DESC")
             .setParameter("tag", tag),
         viewerId,
@@ -626,7 +634,8 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
   @Override
   public List<String> taggedAmong(String tag, Long viewerId, Collection<String> uris) {
     return urisAmong(
-        em.createNativeQuery("SELECT n.uri" + carryingTag() + " AND n.uri IN (:uris)")
+        em.createNativeQuery(
+                "SELECT n.uri" + carryingTag() + NOT_A_THREADS_ANSWER + " AND n.uri IN (:uris)")
             .setParameter("tag", tag),
         viewerId,
         uris);
@@ -664,6 +673,7 @@ class NoteFeedReaderAdapter implements NoteFeedReader {
                 + term
                 + " AND (n.remote_actor_id IS NULL OR EXISTS (SELECT 1 FROM federation_remote_actor ia"
                 + " WHERE ia.id = n.remote_actor_id AND ia.indexable))"
+                + NOT_A_THREADS_ANSWER
                 + heardNote("n")
                 + unlimited("n")
                 + " ORDER BY n.id DESC",

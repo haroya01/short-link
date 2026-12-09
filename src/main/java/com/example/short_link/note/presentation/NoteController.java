@@ -1,6 +1,7 @@
 package com.example.short_link.note.presentation;
 
 import com.example.short_link.common.federation.RemoteHistory;
+import com.example.short_link.common.federation.RemoteThreads;
 import com.example.short_link.common.page.Keyset;
 import com.example.short_link.note.application.read.NoteFeedView;
 import com.example.short_link.note.application.read.NoteHistoryView;
@@ -55,6 +56,7 @@ public class NoteController {
   private final NoteImages images;
   private final NoteFeedSettingsService feedSettings;
   private final RemoteHistory remoteHistory;
+  private final RemoteThreads remoteThreads;
 
   @GetMapping("/api/v1/public/notes")
   public NoteFeedView everyone(
@@ -166,10 +168,15 @@ public class NoteController {
       @AuthenticationPrincipal Long viewerId,
       @PathVariable Long id,
       @RequestParam(required = false) Integer replies) {
-    return query.thread(
-        viewerId,
-        id,
-        Keyset.limit(replies, NoteQueryService.MAX_REPLIES, NoteQueryService.MAX_REPLIES));
+    NoteThreadView thread =
+        query.thread(
+            viewerId,
+            id,
+            Keyset.limit(replies, NoteQueryService.MAX_REPLIES, NoteQueryService.MAX_REPLIES));
+    if (thread.note().remote() != null) {
+      remoteThreads.opened(id);
+    }
+    return thread;
   }
 
   @GetMapping("/api/v1/public/notes/{id}/replies")

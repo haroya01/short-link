@@ -78,6 +78,13 @@ public class RemoteNoteIntake {
     return store(author, quoted(note), null, false);
   }
 
+  public Optional<Long> answering(RemoteActorEntity author, RemoteNoteParser.Parsed note) {
+    if (earlyDeletes.remembered(author.getId(), note.uri())) {
+      return Optional.empty();
+    }
+    return store(author, quoted(note, false), null, false);
+  }
+
   // What a quote shows: the quoted post kept beside it and linked when its author's server
   // authorized the quote (or it is a member's public or unlisted note, which anyone may quote
   // here), else the quoted address at the end of the text. The quoted post's own quote is not
