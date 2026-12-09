@@ -5,6 +5,7 @@ import java.net.URI;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 
 // Accepts only an actor whose id is the address it was fetched from and whose inbox and key live on
@@ -12,6 +13,8 @@ import tools.jackson.databind.JsonNode;
 // or inbox for an account.
 public final class RemoteActorParser {
 
+  private static final Pattern NO_BOT = Pattern.compile("#nobot\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern MARKUP = Pattern.compile("<[^>]*>");
   private static final Set<String> ACTOR_TYPES =
       Set.of("Person", "Service", "Application", "Group", "Organization");
 
@@ -76,7 +79,25 @@ public final class RemoteActorParser {
             link(document.get("icon")),
             flag(document.get("discoverable")),
             flag(document.get("indexable")),
-            RemoteEmojis.fromTags(document.get("tag"))));
+            RemoteEmojis.fromTags(document.get("tag")),
+            noBot(document)));
+  }
+
+  public static boolean saysNoBot(String html) {
+    return html != null && NO_BOT.matcher(MARKUP.matcher(html).replaceAll("")).find();
+  }
+
+  private static boolean noBot(JsonNode document) {
+    if (saysNoBot(text(document.get("summary")))) {
+      return true;
+    }
+    for (JsonNode tag : document.path("tag")) {
+      if ("Hashtag".equals(text(tag.get("type")))
+          && "#nobot".equalsIgnoreCase(text(tag.get("name")))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static JsonNode publicKey(JsonNode document, String keyId) {

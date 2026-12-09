@@ -504,7 +504,8 @@ class OutgoingDocumentsGoldenTest {
             null,
             false,
             false,
-            List.of()),
+            List.of(),
+            false),
         CREATED);
   }
 

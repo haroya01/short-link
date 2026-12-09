@@ -73,7 +73,8 @@ class RemoteBlocksTest {
                 null,
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(alice, "id", 42L);
     lenient().when(following.remote(42L)).thenReturn(alice);
@@ -228,7 +229,8 @@ class RemoteBlocksTest {
                 null,
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(bob, "id", 43L);
     when(blocks.page(7L, 20, 10))

@@ -96,7 +96,8 @@ class FederationQueueIntegrationTest {
                     null,
                     false,
                     false,
-                    List.of()),
+                    List.of(),
+                    false),
                 NOW));
     ReflectionTestUtils.getField(saved, "id");
 

@@ -81,7 +81,8 @@ class RemoteFollowingTest {
                 "https://files.mastodon.example/a.png",
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(alice, "id", 42L);
     lenient().when(remoteActors.findById(42L)).thenReturn(Optional.of(alice));
@@ -165,7 +166,8 @@ class RemoteFollowingTest {
                 null,
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(bare, "id", 43L);
     when(remoteActors.findById(43L)).thenReturn(Optional.of(bare));

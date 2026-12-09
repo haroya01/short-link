@@ -138,7 +138,8 @@ class DirectorySyncTest {
                 null,
                 true,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(actor, "id", id);
     return actor;

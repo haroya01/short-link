@@ -34,7 +34,7 @@ class RepliesQueueTest {
 
   private RepliesQueue queue(boolean enabled, int size) {
     return new RepliesQueue(
-        new RepliesProperties(enabled, 0, 0, 0, Duration.ofHours(6), null, null, size), clock);
+        new RepliesProperties(enabled, 0, 0, 0, 0, Duration.ofHours(6), null, null, size), clock);
   }
 
   @Test

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.short_link.common.note.RemoteNotes;
+import com.example.short_link.federation.application.ActivityStreams;
 import com.example.short_link.federation.application.FederationProperties;
 import com.example.short_link.federation.application.FederationUrls;
 import com.example.short_link.federation.application.RemoteActorResolver;
@@ -22,6 +23,7 @@ import com.example.short_link.federation.domain.RemoteActorEntity;
 import com.example.short_link.federation.domain.repository.FederationRelayedNoteRepository;
 import com.example.short_link.federation.domain.repository.RemoteActorRepository;
 import com.example.short_link.federation.domain.repository.RemoteNoteReachRepository;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -63,6 +65,7 @@ class ThreadRepliesTest {
   @Mock private RemoteNoteIntake intake;
   @Mock private RemoteActorRepository actors;
   @Mock private RemoteActorResolver resolver;
+  @Mock private ReplyConfirmation confirmation;
   @Mock private PlatformTransactionManager transactions;
 
   private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
@@ -72,12 +75,16 @@ class ThreadRepliesTest {
     lenient().when(remoteNotes.exists(ASKED)).thenReturn(true);
     lenient()
         .when(actors.findByActorUri(anyString()))
-        .thenAnswer(asked -> Optional.of(actor(asked.getArgument(0), ORIGIN)));
+        .thenAnswer(
+            asked -> {
+              String actorUri = asked.getArgument(0);
+              return Optional.of(actor(actorUri, URI.create(actorUri).getHost()));
+            });
   }
 
   private ThreadReplies replies(int perThread, int authorsPerDay) {
     RepliesProperties props =
-        new RepliesProperties(true, 0, perThread, authorsPerDay, null, Duration.ZERO, null, 0);
+        new RepliesProperties(true, 0, perThread, authorsPerDay, 0, null, Duration.ZERO, null, 0);
     return new ThreadReplies(
         props,
         new RepliesBudget(props, clock),
@@ -86,6 +93,7 @@ class ThreadRepliesTest {
         intake,
         actors,
         resolver,
+        confirmation,
         new TrendingStatusReader(new RemoteNoteParser(URLS), JSON),
         URLS,
         new TransactionTemplate(transactions),
@@ -98,6 +106,10 @@ class ThreadRepliesTest {
   }
 
   private static RemoteActorEntity actor(String actorUri, String domain) {
+    return actor(actorUri, domain, false);
+  }
+
+  private static RemoteActorEntity actor(String actorUri, String domain, boolean noBot) {
     return new RemoteActorEntity(
         new RemoteActorDocument(
             actorUri,
@@ -112,8 +124,19 @@ class ThreadRepliesTest {
             null,
             true,
             true,
-            List.of()),
+            List.of(),
+            noBot),
         NOW);
+  }
+
+  private static ReplyConfirmation.Confirmed confirmed(String uri, String actorUri, String parent) {
+    JsonNode note =
+        JSON.readTree(
+            """
+            {"id":"%s","type":"Note","attributedTo":"%s","to":["%s"],"inReplyTo":"%s",
+             "content":"<p>from its own server</p>","published":"2026-12-08T10:22:00Z"}"""
+                .formatted(uri, actorUri, ActivityStreams.PUBLIC, parent));
+    return new ReplyConfirmation.Confirmed(new RemoteNoteParser(URLS).parse(note, note), actorUri);
   }
 
   private static String uri(String host, String user, int id) {
@@ -150,36 +173,29 @@ class ThreadRepliesTest {
   }
 
   @Test
-  void theOnlyRepliesTakenArePublicOnesByConsentingAccountsOfTheAskedServerItself() {
-    assertThat(ThreadReplies.accepts(reply(201, 100, ORIGIN, "aoi"), ORIGIN)).isTrue();
-
-    assertThat(ThreadReplies.accepts(reply(201, 100, ELSEWHERE, "aoi"), ORIGIN)).isFalse();
-    ObjectNode copied = reply(201, 100, ORIGIN, "aoi");
-    ((ObjectNode) copied.get("account")).put("uri", "https://" + ELSEWHERE + "/users/aoi");
-    assertThat(ThreadReplies.accepts(copied, ORIGIN)).isFalse();
-    ObjectNode elsewhereUnderOurName = reply(201, 100, ORIGIN, "aoi");
-    elsewhereUnderOurName.put("uri", uri(ELSEWHERE, "aoi", 201));
-    assertThat(ThreadReplies.accepts(elsewhereUnderOurName, ORIGIN)).isFalse();
-    ObjectNode nameless = reply(201, 100, ORIGIN, "aoi");
-    nameless.remove("uri");
-    assertThat(ThreadReplies.accepts(nameless, ORIGIN)).isFalse();
-
+  void anyPublicReplyIsTakenUnlessItsAccountSaysNoBot() {
+    assertThat(ThreadReplies.accepts(reply(201, 100, ORIGIN, "aoi"))).isTrue();
+    assertThat(ThreadReplies.accepts(reply(201, 100, ELSEWHERE, "aoi"))).isTrue();
     ObjectNode hidden = reply(201, 100, ORIGIN, "aoi");
-    ((ObjectNode) hidden.get("account")).put("discoverable", false);
-    assertThat(ThreadReplies.accepts(hidden, ORIGIN)).isFalse();
-    ObjectNode unsaid = reply(201, 100, ORIGIN, "aoi");
-    ((ObjectNode) unsaid.get("account")).putNull("discoverable");
-    assertThat(ThreadReplies.accepts(unsaid, ORIGIN)).isFalse();
-    ObjectNode unindexed = reply(201, 100, ORIGIN, "aoi");
-    ((ObjectNode) unindexed.get("account")).put("noindex", true);
-    assertThat(ThreadReplies.accepts(unindexed, ORIGIN)).isFalse();
+    ((ObjectNode) hidden.get("account")).put("discoverable", false).put("noindex", true);
+    assertThat(ThreadReplies.accepts(hidden)).isTrue();
+
     ObjectNode noBot = reply(201, 100, ORIGIN, "aoi");
     ((ObjectNode) noBot.get("account")).put("note", "<p>hello #NoBot</p>");
-    assertThat(ThreadReplies.accepts(noBot, ORIGIN)).isFalse();
+    assertThat(ThreadReplies.accepts(noBot)).isFalse();
+    ObjectNode linkedNoBot = reply(201, 100, ORIGIN, "aoi");
+    ((ObjectNode) linkedNoBot.get("account"))
+        .put(
+            "note",
+            "<p>hi <a href=\"https://thread.example/tags/nobot\" class=\"mention hashtag\">"
+                + "#<span>nobot</span></a></p>");
+    assertThat(ThreadReplies.accepts(linkedNoBot)).isFalse();
 
-    ObjectNode quiet = reply(201, 100, ORIGIN, "aoi");
-    quiet.put("visibility", "unlisted");
-    assertThat(ThreadReplies.accepts(quiet, ORIGIN)).isFalse();
+    for (String visibility : List.of("unlisted", "private", "direct")) {
+      ObjectNode quiet = reply(201, 100, ORIGIN, "aoi");
+      quiet.put("visibility", visibility);
+      assertThat(ThreadReplies.accepts(quiet)).isFalse();
+    }
   }
 
   @Test
@@ -211,6 +227,7 @@ class ThreadRepliesTest {
   @Test
   void aReplyAlreadyHereOrAnsweringOneThatWasNotKeptIsLeftOut() {
     when(remoteNotes.exists(uri(ORIGIN, "aoi", 201))).thenReturn(true);
+    when(confirmation.confirmed(uri(ELSEWHERE, "mio", 202))).thenReturn(Optional.empty());
 
     OptionalInt kept =
         replies()
@@ -225,6 +242,86 @@ class ThreadRepliesTest {
     assertThat(kept).hasValue(0);
     verify(intake, never()).answering(any(), any());
     verify(relayed, never()).markAnswer(any(), any(), any());
+    verify(confirmation, times(1)).confirmed(any());
+  }
+
+  @Test
+  void aReplyWrittenOnAThirdServerIsKeptAsThatServerGivesItOnceItConfirmsIt() {
+    String elsewhere = uri(ELSEWHERE, "mio", 202);
+    String mio = "https://" + ELSEWHERE + "/users/mio";
+    when(confirmation.confirmed(elsewhere))
+        .thenReturn(Optional.of(confirmed(elsewhere, mio, ASKED)));
+    when(intake.answering(any(), any())).thenReturn(Optional.of(41L));
+
+    assertThat(replies().keep(THREAD, context(reply(202, 100, ELSEWHERE, "mio")))).hasValue(1);
+
+    ArgumentCaptor<RemoteActorEntity> author = ArgumentCaptor.forClass(RemoteActorEntity.class);
+    ArgumentCaptor<RemoteNoteParser.Parsed> note =
+        ArgumentCaptor.forClass(RemoteNoteParser.Parsed.class);
+    verify(intake).answering(author.capture(), note.capture());
+    assertThat(author.getValue().getActorUri()).isEqualTo(mio);
+    assertThat(note.getValue().body()).isEqualTo("from its own server");
+    assertThat(note.getValue().inReplyToUri()).isEqualTo(ASKED);
+    verify(relayed).markAnswer(41L, 7L, KEPT_AT);
+  }
+
+  @Test
+  void onceTheDaysAuthorLookupsAreSpentAThirdServerIsAskedOnlyAboutAccountsAlreadyKnown() {
+    String aoi = "https://" + ORIGIN + "/users/aoi";
+    String known = uri(ELSEWHERE, "mio", 202);
+    String mio = "https://" + ELSEWHERE + "/users/mio";
+    String stranger = "https://" + ELSEWHERE + "/users/rin";
+    when(actors.findByActorUri(aoi)).thenReturn(Optional.empty());
+    when(resolver.byActorUri(aoi)).thenReturn(Optional.of(actor(aoi, ORIGIN)));
+    when(actors.findByActorUri(stranger)).thenReturn(Optional.empty());
+    when(confirmation.confirmed(known)).thenReturn(Optional.of(confirmed(known, mio, ASKED)));
+    when(intake.answering(any(), any())).thenReturn(Optional.of(41L), Optional.of(42L));
+
+    OptionalInt kept =
+        replies(0, 1)
+            .keep(
+                THREAD,
+                context(
+                    reply(201, 100, ORIGIN, "aoi"),
+                    reply(202, 100, ELSEWHERE, "mio"),
+                    reply(203, 100, ELSEWHERE, "rin")));
+
+    assertThat(kept).hasValue(2);
+    verify(confirmation).confirmed(known);
+    verify(confirmation, never()).confirmed(uri(ELSEWHERE, "rin", 203));
+  }
+
+  @Test
+  void aThirdServersReplyIsLeftOutWhenNotConfirmedOrWhenWhatItAnswersIsNotHereOrItAlreadyIs() {
+    String unconfirmed = uri(ELSEWHERE, "mio", 202);
+    String elsewhereParent = uri(ELSEWHERE, "rin", 203);
+    String already = uri(ELSEWHERE, "aoi", 204);
+    String canonical = "https://" + ELSEWHERE + "/notes/204";
+    when(confirmation.confirmed(unconfirmed)).thenReturn(Optional.empty());
+    when(confirmation.confirmed(elsewhereParent))
+        .thenReturn(
+            Optional.of(
+                confirmed(
+                    elsewhereParent,
+                    "https://" + ELSEWHERE + "/users/rin",
+                    "https://third.example/users/x/statuses/1")));
+    when(confirmation.confirmed(already))
+        .thenReturn(
+            Optional.of(confirmed(canonical, "https://" + ELSEWHERE + "/users/aoi", ASKED)));
+    lenient().when(remoteNotes.exists(canonical)).thenReturn(true);
+
+    OptionalInt kept =
+        replies()
+            .keep(
+                THREAD,
+                context(
+                    reply(202, 100, ELSEWHERE, "mio"),
+                    reply(203, 100, ELSEWHERE, "rin"),
+                    reply(204, 100, ELSEWHERE, "aoi")));
+
+    assertThat(kept).hasValue(0);
+    verify(intake, never()).answering(any(), any());
+    verifyNoInteractions(actors, resolver);
   }
 
   @Test
@@ -286,19 +383,36 @@ class ThreadRepliesTest {
   }
 
   @Test
-  void aReplyWhoseAuthorCannotBeFoundOrIsServedFromAnotherServerIsLeftOut() {
+  void aReplyWhoseAuthorCannotBeFoundIsOnAnotherServerOrSaysNoBotIsLeftOut() {
     String aoi = "https://" + ORIGIN + "/users/aoi";
     String mio = "https://" + ORIGIN + "/users/mio";
+    String rin = "https://" + ORIGIN + "/users/rin";
+    String elsewhere = uri(ELSEWHERE, "yui", 205);
+    String yui = "https://" + ELSEWHERE + "/users/yui";
     when(actors.findByActorUri(aoi)).thenReturn(Optional.empty());
     when(resolver.byActorUri(aoi)).thenReturn(Optional.empty());
     when(actors.findByActorUri(mio)).thenReturn(Optional.of(actor(mio, ELSEWHERE)));
+    when(actors.findByActorUri(rin)).thenReturn(Optional.of(actor(rin, ORIGIN, true)));
+    ObjectNode copied = reply(204, 100, ORIGIN, "sora");
+    ((ObjectNode) copied.get("account")).put("uri", "https://" + ELSEWHERE + "/users/sora");
+    when(confirmation.confirmed(elsewhere))
+        .thenReturn(Optional.of(confirmed(elsewhere, yui, ASKED)));
+    when(actors.findByActorUri(yui)).thenReturn(Optional.of(actor(yui, ELSEWHERE, true)));
 
     OptionalInt kept =
         replies()
-            .keep(THREAD, context(reply(201, 100, ORIGIN, "aoi"), reply(202, 100, ORIGIN, "mio")));
+            .keep(
+                THREAD,
+                context(
+                    reply(201, 100, ORIGIN, "aoi"),
+                    reply(202, 100, ORIGIN, "mio"),
+                    reply(203, 100, ORIGIN, "rin"),
+                    copied,
+                    reply(205, 100, ELSEWHERE, "yui")));
 
     assertThat(kept).hasValue(0);
     verify(intake, never()).answering(any(), any());
+    verify(actors, never()).findByActorUri("https://" + ELSEWHERE + "/users/sora");
   }
 
   @Test

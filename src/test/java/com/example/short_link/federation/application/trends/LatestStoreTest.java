@@ -108,7 +108,8 @@ class LatestStoreTest {
             null,
             true,
             true,
-            List.of()),
+            List.of(),
+            false),
         NOW);
   }
 

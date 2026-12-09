@@ -84,15 +84,15 @@ class RemoteRepliesHttpQueryContractTest extends AccountHttpJourneySupport {
             discoverable);
   }
 
-  private String person(String user) {
-    String actor = "https://" + HOST + "/users/" + user;
+  private String person(String host, String user) {
+    String actor = "https://" + host + "/users/" + user;
     return """
         {"@context":["https://www.w3.org/ns/activitystreams","https://w3id.org/security/v1"],
          "id":"%1$s","type":"Person","preferredUsername":"%2$s","inbox":"%1$s/inbox",
          "endpoints":{"sharedInbox":"https://%3$s/inbox"},"url":"https://%3$s/@%2$s",
          "discoverable":true,
          "publicKey":{"id":"%1$s#main-key","owner":"%1$s","publicKeyPem":%4$s}}"""
-        .formatted(actor, user, HOST, json.writeValueAsString(KEYS.publicKey()));
+        .formatted(actor, user, host, json.writeValueAsString(KEYS.publicKey()));
   }
 
   private JsonNode open(String step, Long noteId) throws Exception {
@@ -100,14 +100,35 @@ class RemoteRepliesHttpQueryContractTest extends AccountHttpJourneySupport {
   }
 
   @Test
-  void openingAKeptNoteBringsInWhatItsOwnServerListsUnderItForEveryoneWhoOpensItLater()
+  void openingAKeptNoteBringsInItsPublicRepliesAThirdServersOnesAsThatServerGivesThem()
       throws Exception {
     when(http.getJson(eq(TIMELINE), any(), any()))
         .thenReturn(ok("[" + status(501, HOST, "yui", null, 4, true) + "]"));
-    for (String user : new String[] {"yui", "aoi"}) {
+    for (String user : new String[] {"yui", "aoi", "rin"}) {
       when(http.get(eq(URI.create("https://" + HOST + "/users/" + user)), any()))
-          .thenReturn(ok(person(user)));
+          .thenReturn(ok(person(HOST, user)));
     }
+    when(http.get(eq(URI.create("https://" + ELSEWHERE + "/users/mio")), any()))
+        .thenReturn(ok(person(ELSEWHERE, "mio")));
+    when(http.get(eq(URI.create("https://" + HOST + "/users/nobi")), any()))
+        .thenReturn(
+            ok(
+                person(HOST, "nobi")
+                    .replace("\"discoverable\":true", "\"summary\":\"<p>#nobot</p>\"")));
+    when(http.get(eq(URI.create(uri(ELSEWHERE, "mio", 602))), any(), any()))
+        .thenReturn(
+            ok(
+                """
+                {"id":"%1$s","type":"Note","attributedTo":"https://%2$s/users/mio",
+                 "to":["https://www.w3.org/ns/activitystreams#Public"],"inReplyTo":"%3$s",
+                 "content":"<p>mio 602 as its own server has it</p>","published":"%4$s"}"""
+                    .formatted(
+                        uri(ELSEWHERE, "mio", 602),
+                        ELSEWHERE,
+                        uri(HOST, "yui", 501),
+                        Instant.now()
+                            .minus(Duration.ofMinutes(98))
+                            .truncatedTo(ChronoUnit.MILLIS))));
     when(http.getJson(eq(CONTEXT), any(), any()))
         .thenReturn(
             ok(
@@ -119,6 +140,17 @@ class RemoteRepliesHttpQueryContractTest extends AccountHttpJourneySupport {
                     + status(603, HOST, "rin", 501, 0, false)
                     + ","
                     + status(604, HOST, "aoi", 601, 0, true)
+                    + ","
+                    + status(605, HOST, "sora", 501, 0, true)
+                        .replace(
+                            "\"note\":\"\"",
+                            "\"note\":\"<a href=\\\"https://th.example/tags/nobot\\\">"
+                                + "#<span>nobot</span></a>\"")
+                    + ","
+                    + status(606, HOST, "kei", 501, 0, true)
+                        .replace("\"visibility\":\"public\"", "\"visibility\":\"unlisted\"")
+                    + ","
+                    + status(607, HOST, "nobi", 501, 0, true)
                     + "]}"));
     assertThat(latest.pull()).isEqualTo(1);
     Long noteId =
@@ -136,13 +168,41 @@ class RemoteRepliesHttpQueryContractTest extends AccountHttpJourneySupport {
                     + " WHERE r.thread_note_id = ? ORDER BY n.id",
                 String.class,
                 noteId))
-        .containsExactly(uri(HOST, "aoi", 601), uri(HOST, "aoi", 604));
-    assertThat(count("SELECT COUNT(*) FROM note WHERE uri LIKE ?", "https://" + ELSEWHERE + "/%"))
+        .containsExactly(
+            uri(HOST, "aoi", 601),
+            uri(ELSEWHERE, "mio", 602),
+            uri(HOST, "rin", 603),
+            uri(HOST, "aoi", 604));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT body FROM note WHERE uri = ?", String.class, uri(ELSEWHERE, "mio", 602)))
+        .isEqualTo("mio 602 as its own server has it");
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM note WHERE uri IN (?, ?)",
+                uri(HOST, "sora", 605),
+                uri(HOST, "kei", 606)))
         .isZero();
-    assertThat(count("SELECT COUNT(*) FROM note WHERE uri = ?", uri(HOST, "rin", 603))).isZero();
+    assertThat(count("SELECT COUNT(*) FROM note WHERE uri = ?", uri(HOST, "nobi", 607))).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT no_bot FROM federation_remote_actor WHERE actor_uri = ?",
+                Boolean.class,
+                "https://" + HOST + "/users/nobi"))
+        .isTrue();
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM federation_remote_actor WHERE actor_uri IN (?, ?)",
+                "https://" + HOST + "/users/sora",
+                "https://" + HOST + "/users/kei"))
+        .isZero();
 
     JsonNode second = open("federation-thread-open-answered", noteId);
-    assertThat(second.path("replies")).hasSize(1);
+    assertThat(second.path("replies")).hasSize(3);
+    assertThat(second.path("replies").get(1).path("body").asString())
+        .isEqualTo("mio 602 as its own server has it");
+    assertThat(second.path("replies").get(1).path("author").path("username").asString())
+        .isEqualTo("mio@" + ELSEWHERE);
     JsonNode answer = second.path("replies").get(0);
     assertThat(answer.path("body").asString()).isEqualTo("aoi 601");
     assertThat(answer.path("author").path("username").asString()).isEqualTo("aoi@" + HOST);

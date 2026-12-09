@@ -87,7 +87,8 @@ class RemoteActorResolverTest {
             null,
             false,
             false,
-            List.of()),
+            List.of(),
+            false),
         fetchedAt);
   }
 

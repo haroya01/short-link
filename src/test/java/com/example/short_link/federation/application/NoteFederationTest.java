@@ -599,7 +599,8 @@ class NoteFederationTest {
             null,
             false,
             false,
-            List.of()),
+            List.of(),
+            false),
         Instant.parse("2026-10-07T00:00:00Z"));
   }
 

@@ -318,9 +318,17 @@ class TrendingStatusReaderTest {
     ((ObjectNode) unindexed.get("account")).put("noindex", true);
     ObjectNode unsaid = status(uri, "alice");
     ((ObjectNode) unsaid.get("account")).remove("discoverable");
+    ObjectNode linkedNoBot = status(uri, "alice");
+    ((ObjectNode) linkedNoBot.get("account"))
+        .put(
+            "note",
+            "<p><a href=\"https://mastodon.example/tags/nobot\" class=\"mention hashtag\">"
+                + "#<span>NoBot</span></a></p>");
 
     assertThat(TrendingStatusReader.consents(status(uri, "alice").get("account"))).isTrue();
     assertThat(TrendingStatusReader.consents(noBot.get("account"))).isFalse();
+    assertThat(TrendingStatusReader.consents(linkedNoBot.get("account"))).isFalse();
+    assertThat(reader.read(linkedNoBot, SERVER)).isEmpty();
     assertThat(TrendingStatusReader.consents(unindexed.get("account"))).isFalse();
     assertThat(TrendingStatusReader.consents(unsaid.get("account"))).isFalse();
   }
