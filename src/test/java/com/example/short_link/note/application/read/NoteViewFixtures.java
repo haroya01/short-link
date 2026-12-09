@@ -44,4 +44,41 @@ public final class NoteViewFixtures {
         null,
         List.of());
   }
+
+  public static NoteView fromElsewhere(Long id) {
+    return new NoteView(
+        id,
+        "hi",
+        null,
+        null,
+        0L,
+        null,
+        null,
+        List.of(),
+        null,
+        null,
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        0,
+        null,
+        List.of(),
+        null,
+        false,
+        false,
+        "public",
+        null,
+        null,
+        null,
+        null,
+        "everyone",
+        null,
+        false,
+        new NoteView.Remote("NOTE", null, "https://elsewhere.example/@yui/1", null),
+        null,
+        List.of());
+  }
 }

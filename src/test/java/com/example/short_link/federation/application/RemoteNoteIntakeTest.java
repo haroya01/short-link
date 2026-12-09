@@ -31,6 +31,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @ExtendWith(MockitoExtension.class)
 class RemoteNoteIntakeTest {
@@ -226,6 +227,37 @@ class RemoteNoteIntakeTest {
     assertThat(received.getValue().notifies()).isFalse();
     assertThat(received.getValue().inReplyToLocalId()).isNull();
     verifyNoInteractions(resolver, notes);
+  }
+
+  @Test
+  void anAnswerReadFromAThreadIsKeptQuietlyUnderWhatItAnswersUnlessItWasDeletedEarly() {
+    String parent = "https://mastodon.example/users/bob/statuses/7";
+    RemoteActorEntity alice = alice("mastodon.example");
+    RemoteNoteParser.Parsed answer = new RemoteNoteParser(URLS).parse(reply(parent), reply(parent));
+    when(actorRows.findByPublicIds(Set.of())).thenReturn(List.of());
+    when(remoteNotes.receive(any())).thenReturn(Optional.of(9L));
+    when(earlyDeletes.remembered(42L, NOTE)).thenReturn(false, true);
+
+    RemoteNoteIntake intake = intake();
+    assertThat(intake.answering(alice, answer)).contains(9L);
+    assertThat(intake.answering(alice, answer)).isEmpty();
+
+    ArgumentCaptor<RemoteNotes.Received> received =
+        ArgumentCaptor.forClass(RemoteNotes.Received.class);
+    verify(remoteNotes, times(1)).receive(received.capture());
+    assertThat(received.getValue().notifies()).isFalse();
+    assertThat(received.getValue().inReplyToUri()).isEqualTo(parent);
+    assertThat(received.getValue().inReplyToLocalId()).isNull();
+    assertThat(received.getValue().quotedNoteId()).isNull();
+    assertThat(received.getValue().body()).endsWith("https://quoted.example/users/eve/statuses/3");
+    verify(remoteNotes, never()).preview(any(), any(), anyBoolean(), any());
+    verifyNoInteractions(resolver, notes, documents);
+  }
+
+  private static JsonNode reply(String parent) {
+    ObjectNode reply = (ObjectNode) note(NOTE, ALICE, ActivityStreams.PUBLIC, parent);
+    reply.put("quote", "https://quoted.example/users/eve/statuses/3");
+    return reply;
   }
 
   @Test

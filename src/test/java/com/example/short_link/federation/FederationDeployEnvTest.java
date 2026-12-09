@@ -15,7 +15,7 @@ class FederationDeployEnvTest {
 
   private static final Pattern READ =
       Pattern.compile(
-          "\\$\\{(FEDERATION_(?:RELAY|DIRECTORY|TRENDS|LATEST|REACH)_[A-Z_]+):([^}]*)}");
+          "\\$\\{(FEDERATION_(?:RELAY|DIRECTORY|TRENDS|LATEST|REACH|REPLIES)_[A-Z_]+):([^}]*)}");
 
   @Test
   void everyRelayDirectoryAndTrendsSettingTheAppReadsIsPassedByComposeWithTheSameDefault()
@@ -35,7 +35,8 @@ class FederationDeployEnvTest {
             "FEDERATION_RELAY_SUBSCRIPTIONS",
             "FEDERATION_TRENDS_HOSTS",
             "FEDERATION_LATEST_HOSTS",
-            "FEDERATION_REACH_PER_DAY");
+            "FEDERATION_REACH_PER_DAY",
+            "FEDERATION_REPLIES_ENABLED");
     read.forEach(
         (name, fallback) -> {
           assertThat(compose)

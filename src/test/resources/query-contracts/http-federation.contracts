@@ -581,3 +581,20 @@
 # Six readers arriving together at a topic nobody has read: six statements for the kept notes and
 # one read of its servers (instance key, two servers' blocks, known accounts), not six.
 @junit | federation-topic-posts-together | 10 | 0 | 0 | 0 | 10
+# Replies to a kept note, asked of its own server once someone opened it, measured 2026-12-09.
+# Opening the note costs what any note from elsewhere does (the note, its replies shown and hidden,
+# the author's own parts, the account, media, stats, the member's marks): saying it was opened
+# queues its id and reads nothing. The worker's step: is the note's server counting more replies
+# than are here, that server's block, the instance key, then the thread it lists. Each reply taken:
+# is it here, is what it answers here, its author (not known here: looked up again, the server's
+# suspension, the key, stored), the parent by address and by id, INSERT IGNORE and its id, the
+# thread mark. Last, the replies kept for this thread and each one's address, to drop what the
+# server lists no more. Here two replies, the first by an account not known yet.
+@junit | federation-thread-open | 8 | 0 | 0 | 0 | 8
+@junit | federation-replies-ask | 22 | 5 | 0 | 0 | 27
+# Opened again the page carries the reply, and the reply is a note as any other from elsewhere: a
+# like goes to its author's server (here the member's actor is made on this first use) and a
+# report is forwarded as federation-remote-note-report is.
+@junit | federation-thread-open-answered | 8 | 0 | 0 | 0 | 8
+@junit | federation-thread-answer-like | 10 | 3 | 0 | 0 | 13
+@junit | federation-thread-answer-report | 5 | 2 | 0 | 0 | 7
