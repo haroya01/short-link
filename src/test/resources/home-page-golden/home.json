@@ -53,7 +53,8 @@
         "username" : "mina",
         "bio" : null,
         "avatarUrl" : "https://cdn/mina.png",
-        "displayName" : null
+        "displayName" : null,
+        "bannerUrl" : null
       },
       "slug" : "slug-5",
       "title" : "Title 5",

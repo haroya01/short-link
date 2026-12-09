@@ -61,6 +61,7 @@ public class UserSummaryReader {
         user.getDisplayName(),
         user.getAvatarUrl(),
         user.getBio(),
-        user.getLocale());
+        user.getLocale(),
+        user.isDeleted() ? null : user.getBannerUrl());
   }
 }

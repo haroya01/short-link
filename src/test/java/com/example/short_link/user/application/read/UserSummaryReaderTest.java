@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import com.example.short_link.support.TestEntities;
 import com.example.short_link.user.domain.UserEntity;
 import com.example.short_link.user.domain.repository.UserRepository;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,10 +31,33 @@ class UserSummaryReaderTest {
     alice.updateBio("writes");
     alice.updateAvatar("https://cdn/a.png", "avatars/1");
     alice.updateLocale("ja");
+    alice.updateBanner("https://cdn/b.png", "banners/1");
     when(users.findById(1L)).thenReturn(Optional.of(alice));
 
     assertThat(reader.find(1L))
-        .contains(new UserSummary(1L, "alice", "Alice", "https://cdn/a.png", "writes", "ja"));
+        .contains(
+            new UserSummary(
+                1L, "alice", "Alice", "https://cdn/a.png", "writes", "ja", "https://cdn/b.png"));
+  }
+
+  @Test
+  void theBannerIsGoneOnceTakenDownOrTheAccountIsDeletedAndStaysWhileSuspended() {
+    UserEntity plain = user(1L, "plain");
+    UserEntity takenDown = user(2L, "down");
+    takenDown.updateBanner("https://cdn/b2.png", "banners/2");
+    takenDown.updateBanner(null, null);
+    UserEntity gone = user(3L, "gone");
+    gone.updateBanner("https://cdn/b3.png", "banners/3");
+    gone.softDelete();
+    UserEntity suspended = user(4L, "held");
+    suspended.updateBanner("https://cdn/b4.png", "banners/4");
+    suspended.suspend(Instant.now().plusSeconds(3_600));
+    when(users.findAllByIdIn(List.of(1L, 2L, 3L, 4L)))
+        .thenReturn(List.of(plain, takenDown, gone, suspended));
+
+    assertThat(reader.findAll(List.of(1L, 2L, 3L, 4L)))
+        .extracting(UserSummary::bannerUrl)
+        .containsExactly(null, null, null, "https://cdn/b4.png");
   }
 
   @Test

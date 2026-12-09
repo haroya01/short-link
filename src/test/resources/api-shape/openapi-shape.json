@@ -6264,6 +6264,7 @@
     },
     "PublicAuthorView" : {
       "avatarUrl" : "string",
+      "bannerUrl" : "string",
       "bio" : "string",
       "displayName" : "string",
       "id" : "integer(int64)",
