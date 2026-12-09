@@ -49,4 +49,22 @@ class JvmDeployOptionsTest {
         .isTrue();
     assertThat(gcLog).content().contains("Using G1").contains("Heap Max Capacity");
   }
+
+  @Test
+  void theAppContainerHasNoSwapAndItsHeapLeavesRoomUnderTheLimit() throws IOException {
+    String compose = Files.readString(Path.of("deploy/docker-compose.yml"));
+    Matcher limit = Pattern.compile("(?m)^    mem_limit: (\\d+)m$").matcher(compose);
+    Matcher withSwap = Pattern.compile("(?m)^    memswap_limit: (\\d+)m$").matcher(compose);
+    Matcher heap = Pattern.compile("-Xmx(\\d+)m").matcher(compose);
+
+    assertThat(limit.find()).as("the app has a memory limit").isTrue();
+    assertThat(withSwap.find()).as("the app has a memory + swap limit").isTrue();
+    assertThat(heap.find()).as("the heap has an explicit ceiling").isTrue();
+    assertThat(withSwap.group(1))
+        .as("memory + swap equals memory, so the container gets no swap")
+        .isEqualTo(limit.group(1));
+    assertThat(Integer.parseInt(limit.group(1)) - Integer.parseInt(heap.group(1)))
+        .as("megabytes left under the limit for what the JVM keeps outside the heap")
+        .isGreaterThanOrEqualTo(500);
+  }
 }

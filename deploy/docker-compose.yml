@@ -72,11 +72,13 @@ services:
     image: ghcr.io/haroya01/short-link:${APP_IMAGE_TAG:-latest}
     pull_policy: always
     restart: unless-stopped
-    # 단일 박스에서 MySQL 과 동거 — 상한이 없으면 ENTRYPOINT 의 MaxRAMPercentage 가
-    # 호스트 전체 RAM 을 기준으로 힙 상한을 잡아, 힙이 자라며 mysqld 를 스왑으로 밀어낸다.
-    # 1100m 이면 힙 상한 = 그 55% 인 605m. 나머지 ~500m 는 힙 밖(메타스페이스·코드 캐시·
-    # 스레드 스택, 실측 ~410m)이 쓴다 — 힙이 상한까지 자라도 1100m 를 넘지 않는다.
-    mem_limit: 1100m
+    # 단일 박스에서 MySQL 과 동거한다. 힙 상한은 아래 JAVA_TOOL_OPTIONS 의 -Xmx605m 이고, 힙 밖
+    # (메타스페이스·코드 캐시·스레드 스택)은 실측 ~410m 다.
+    # memswap_limit 을 mem_limit 과 같게 두면 이 컨테이너는 스왑을 쓰지 못한다. G1 의 remark 가
+    # 스왑에 나간 쪽을 앱을 세운 채로 읽느라 5초 넘게 멈추는 일이 하루 5~6번 있었다. 대신 상한을
+    # 넘으면 느려지지 않고 OOM 으로 죽은 뒤 다시 뜬다. 그 여유를 두려고 상한이 힙 + 힙 밖보다 넉넉하다.
+    mem_limit: 1250m
+    memswap_limit: 1250m
     depends_on:
       mysql:
         condition: service_healthy
@@ -85,10 +87,10 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: prod
       # 수집기는 G1 로 정한다. 컨테이너 메모리가 1792MB 미만이면 JVM 이 스스로 Serial 을 고르는데, Serial 의
-      # full GC 는 스왑에 나간 힙을 앱을 세운 채로 읽는다. 그 뒤는 GC·세이프포인트 기록이다(파일 10개 × 10MB 로
-      # 돌려 쓰고, 컨테이너를 다시 만들면 사라진다). 서버 .env 에 JAVA_TOOL_OPTIONS= 를 빈 값으로 두면 둘 다
-      # 꺼져서 Serial 에 기록 없이 뜬다.
-      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS--XX:+UseG1GC -Xlog:async -Xlog:gc*,safepoint:file=/app/gc.log:utctime,uptime,level,tags:filecount=10,filesize=10m}
+      # full GC 는 스왑에 나간 힙을 앱을 세운 채로 읽는다. -Xmx 는 ENTRYPOINT 의 MaxRAMPercentage 보다 앞선다.
+      # 그 뒤는 GC·세이프포인트 기록이다(파일 10개 × 10MB 로 돌려 쓰고, 컨테이너를 다시 만들면 사라진다).
+      # 서버 .env 에 JAVA_TOOL_OPTIONS= 를 빈 값으로 두면 셋 다 꺼져서 Serial 에 상한의 55% 힙으로 기록 없이 뜬다.
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS--XX:+UseG1GC -Xmx605m -Xlog:async -Xlog:gc*,safepoint:file=/app/gc.log:utctime,uptime,level,tags:filecount=10,filesize=10m}
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-short_link}?useUnicode=true&characterEncoding=utf8&serverTimezone=${TZ:-Asia/Seoul}
       DB_USERNAME: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
