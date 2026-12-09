@@ -48,8 +48,8 @@ class BlockedDomainWarningFanoutTest {
     when(users.findAll(Set.of(1L, 2L)))
         .thenReturn(
             List.of(
-                new UserSummary(1L, "a", null, null, null, "en"),
-                new UserSummary(2L, "b", null, null, null, "ja")));
+                new UserSummary(1L, "a", null, null, null, "en", null),
+                new UserSummary(2L, "b", null, null, null, "ja", null)));
 
     int warned = fanout.execute("bad.example");
 
