@@ -13,6 +13,10 @@ public interface FederationRelayedNoteRepository {
 
   void markTrended(Long noteId, String host, Instant receivedAt);
 
+  void markAnswer(Long noteId, Long threadNoteId, Instant receivedAt);
+
+  List<Long> answersOf(Long threadNoteId);
+
   long relayedSince(Instant since);
 
   long pulledSince(Instant since);

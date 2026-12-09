@@ -94,6 +94,29 @@ class FederationRelayedNoteRepositoryAdapter implements FederationRelayedNoteRep
   }
 
   @Override
+  public void markAnswer(Long noteId, Long threadNoteId, Instant receivedAt) {
+    em.createNativeQuery(
+            "INSERT INTO federation_relayed_note (note_id, thread_note_id, received_at)"
+                + " VALUES (:note, :thread, :at)")
+        .setParameter("note", noteId)
+        .setParameter("thread", threadNoteId)
+        .setParameter("at", receivedAt)
+        .executeUpdate();
+  }
+
+  @Override
+  @SuppressWarnings("unchecked")
+  public List<Long> answersOf(Long threadNoteId) {
+    List<Number> ids =
+        em.createNativeQuery(
+                "SELECT note_id FROM federation_relayed_note WHERE thread_note_id = :thread"
+                    + " ORDER BY note_id")
+            .setParameter("thread", threadNoteId)
+            .getResultList();
+    return ids.stream().map(Number::longValue).toList();
+  }
+
+  @Override
   public long relayedSince(Instant since) {
     return receivedSince(since, "IS NULL");
   }
@@ -112,7 +135,7 @@ class FederationRelayedNoteRepositoryAdapter implements FederationRelayedNoteRep
     return ((Number)
             em.createNativeQuery(
                     "SELECT COUNT(*) FROM federation_relayed_note WHERE received_at >= :since"
-                        + " AND pulled_from "
+                        + " AND thread_note_id IS NULL AND pulled_from "
                         + pulled)
                 .setParameter("since", since)
                 .getSingleResult())
@@ -139,7 +162,7 @@ class FederationRelayedNoteRepositoryAdapter implements FederationRelayedNoteRep
     List<Object[]> rows =
         em.createNativeQuery(
                 "SELECT relay_id, COUNT(*) FROM federation_relayed_note"
-                    + " WHERE pulled_from IS NULL GROUP BY relay_id")
+                    + " WHERE pulled_from IS NULL AND thread_note_id IS NULL GROUP BY relay_id")
             .getResultList();
     return rows.stream()
         .collect(
