@@ -107,7 +107,8 @@ class RelaySubscriptionsTest {
             null,
             false,
             false,
-            List.of()),
+            List.of(),
+            false),
         NOW);
   }
 
@@ -202,7 +203,8 @@ class RelaySubscriptionsTest {
                 null,
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     assertThat(subscriptions.answered(someoneElse, pending.getFollowActivityId(), true)).isFalse();
     assertThat(subscriptions.isAccepted(RELAY)).isFalse();

@@ -6,7 +6,6 @@ import com.example.short_link.federation.domain.repository.FederationDomainBlock
 import com.example.short_link.federation.domain.repository.RemoteNoteReachRepository;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
-import java.time.Clock;
 import java.util.OptionalInt;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,8 +22,6 @@ public class RemoteReplies {
   private final SigningKeys signingKeys;
   private final FederationDomainBlockRepository serverBlocks;
   private final MeterRegistry meters;
-  private final Clock clock;
-  private final HostRest rests;
 
   public RemoteReplies(
       RepliesProperties props,
@@ -34,8 +31,7 @@ public class RemoteReplies {
       FederationHttp http,
       SigningKeys signingKeys,
       FederationDomainBlockRepository serverBlocks,
-      MeterRegistry meters,
-      Clock clock) {
+      MeterRegistry meters) {
     this.props = props;
     this.budget = budget;
     this.reach = reach;
@@ -44,8 +40,6 @@ public class RemoteReplies {
     this.signingKeys = signingKeys;
     this.serverBlocks = serverBlocks;
     this.meters = meters;
-    this.clock = clock;
-    this.rests = new HostRest(clock);
   }
 
   public String ask(Long noteId) {
@@ -63,7 +57,7 @@ public class RemoteReplies {
 
   private String asked(RemoteNoteReachRepository.Thread thread) {
     String host = thread.host();
-    if (rests.resting(host, clock.instant())) {
+    if (budget.resting(host)) {
       return "resting";
     }
     if (serverBlocks.severityFor(host).isPresent()) {
@@ -86,7 +80,7 @@ public class RemoteReplies {
     String host = thread.host();
     if (result instanceof FederationHttp.Result.Failed failed
         && (failed.status() == 429 || failed.deniedAccess())) {
-      log.info("federation replies resting host={} wait={}", host, rests.rest(host));
+      log.info("federation replies resting host={} wait={}", host, budget.rest(host));
       return "limited";
     }
     if (!(result instanceof FederationHttp.Result.Ok ok)) {
@@ -97,7 +91,7 @@ public class RemoteReplies {
     if (kept.isEmpty()) {
       return "malformed";
     }
-    rests.answered(host);
+    budget.answered(host);
     meters.counter("federation_replies_kept").increment(kept.getAsInt());
     return kept.getAsInt() > 0 ? "kept" : "none-kept";
   }

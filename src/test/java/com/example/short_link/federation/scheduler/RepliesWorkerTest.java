@@ -20,7 +20,7 @@ class RepliesWorkerTest {
   private final RemoteReplies replies = mock(RemoteReplies.class);
 
   private static RepliesProperties props(boolean enabled) {
-    return new RepliesProperties(enabled, 0, 0, 0, null, null, null, 0);
+    return new RepliesProperties(enabled, 0, 0, 0, 0, null, null, null, 0);
   }
 
   private static RepliesQueue queue() {

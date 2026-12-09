@@ -82,7 +82,8 @@ class RemoteEmojiIntegrationTest {
                         null,
                         false,
                         false,
-                        List.of(VERIFIED)),
+                        List.of(VERIFIED),
+                        false),
                     Instant.now()))
             .getId();
   }

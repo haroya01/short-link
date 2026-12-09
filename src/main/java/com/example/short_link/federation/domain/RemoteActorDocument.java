@@ -16,4 +16,5 @@ public record RemoteActorDocument(
     String avatarUrl,
     boolean discoverable,
     boolean indexable,
-    List<CustomEmoji> emojis) {}
+    List<CustomEmoji> emojis,
+    boolean noBot) {}

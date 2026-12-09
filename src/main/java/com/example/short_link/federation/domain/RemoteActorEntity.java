@@ -67,6 +67,9 @@ public class RemoteActorEntity extends BaseTimeEntity {
   @Column(nullable = false)
   private boolean indexable;
 
+  @Column(name = "no_bot", nullable = false)
+  private boolean noBot;
+
   @Column(name = "fetched_at", nullable = false)
   private Instant fetchedAt;
 
@@ -113,6 +116,7 @@ public class RemoteActorEntity extends BaseTimeEntity {
     this.emojis = CustomEmoji.column(document.emojis());
     this.discoverable = document.discoverable();
     this.indexable = document.indexable();
+    this.noBot = document.noBot();
     this.fetchedAt = fetchedAt;
   }
 

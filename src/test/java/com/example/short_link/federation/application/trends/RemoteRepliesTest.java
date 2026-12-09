@@ -91,7 +91,7 @@ class RemoteRepliesTest {
 
   private RemoteReplies remote(boolean enabled, int perDay) {
     RepliesProperties props =
-        new RepliesProperties(enabled, perDay, 0, 0, null, Duration.ZERO, PATIENCE, 0);
+        new RepliesProperties(enabled, perDay, 0, 0, 0, null, Duration.ZERO, PATIENCE, 0);
     return new RemoteReplies(
         props,
         new RepliesBudget(props, clock),
@@ -100,8 +100,7 @@ class RemoteRepliesTest {
         http,
         signingKeys,
         serverBlocks,
-        meters,
-        clock);
+        meters);
   }
 
   private RemoteReplies remote() {

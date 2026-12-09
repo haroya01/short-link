@@ -31,7 +31,6 @@ class TrendingStatusReader {
   static final int MAX_CARD_TITLE = 300;
   private static final int MAX_CARD_DESCRIPTION = 500;
   private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_.-]{1,128}");
-  private static final Pattern NO_BOT = Pattern.compile("#nobot\\b", Pattern.CASE_INSENSITIVE);
 
   private final RemoteNoteParser parser;
   private final JsonMapper json;
@@ -112,7 +111,11 @@ class TrendingStatusReader {
   static boolean consents(JsonNode account) {
     return account.path("discoverable").asBoolean(false)
         && !account.path("noindex").asBoolean(false)
-        && !NO_BOT.matcher(account.path("note").asString("")).find();
+        && !noBot(account);
+  }
+
+  static boolean noBot(JsonNode account) {
+    return RemoteActorParser.saysNoBot(text(account.get("note")));
   }
 
   Optional<RemoteNoteParser.Parsed> answer(JsonNode status, String inReplyTo) {

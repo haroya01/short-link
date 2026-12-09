@@ -62,6 +62,31 @@ class RemoteActorParserTest {
   }
 
   @Test
+  void anAccountSaysNoBotInItsProfileTextOrAsAHashtagOfIt() {
+    URI alice = URI.create("https://mastodon.example/users/alice");
+    ObjectNode plain = (ObjectNode) read(RemoteActorFixtures.MASTODON);
+    ObjectNode written = plain.deepCopy();
+    written.put("summary", "<p>cats only. #NoBot please</p>");
+    ObjectNode linked = plain.deepCopy();
+    linked.put(
+        "summary",
+        "<p><a href=\"https://mastodon.example/tags/nobot\" class=\"mention hashtag\">"
+            + "#<span>nobot</span></a></p>");
+    ObjectNode tagged = plain.deepCopy();
+    tagged.putArray("tag").addObject().put("type", "Hashtag").put("name", "#NoBot");
+    ObjectNode otherwise = plain.deepCopy();
+    otherwise.put("summary", "<p>#nobots welcome, #robot too</p>");
+    otherwise.putArray("tag").addObject().put("type", "Emoji").put("name", "#nobot");
+
+    assertThat(RemoteActorParser.parse(plain, alice, null).orElseThrow().noBot()).isFalse();
+    assertThat(RemoteActorParser.parse(written, alice, null).orElseThrow().noBot()).isTrue();
+    assertThat(RemoteActorParser.parse(linked, alice, null).orElseThrow().noBot()).isTrue();
+    assertThat(RemoteActorParser.parse(tagged, alice, null).orElseThrow().noBot()).isTrue();
+    assertThat(RemoteActorParser.parse(otherwise, alice, null).orElseThrow().noBot()).isFalse();
+    assertThat(RemoteActorParser.saysNoBot(null)).isFalse();
+  }
+
+  @Test
   void theEmojisInAnAccountsNameComeFromItsEmojiTags() {
     ObjectNode document = (ObjectNode) read(RemoteActorFixtures.MASTODON);
     URI from = URI.create("https://mastodon.example/users/alice");

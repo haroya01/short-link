@@ -273,6 +273,7 @@ short-link:
       per-day: ${FEDERATION_REPLIES_PER_DAY:300}
       per-thread: ${FEDERATION_REPLIES_PER_THREAD:20}
       authors-per-day: ${FEDERATION_REPLIES_AUTHORS_PER_DAY:500}
+      confirms-per-day: ${FEDERATION_REPLIES_CONFIRMS_PER_DAY:1000}
       cooldown: ${FEDERATION_REPLIES_COOLDOWN:6h}
       pause: 1s
       patience: 5s

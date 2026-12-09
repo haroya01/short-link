@@ -79,7 +79,8 @@ class OutboxBackfillTest {
                 null,
                 false,
                 false,
-                List.of()),
+                List.of(),
+                false),
             NOW);
     ReflectionTestUtils.setField(actor, "id", 42L);
     return actor;

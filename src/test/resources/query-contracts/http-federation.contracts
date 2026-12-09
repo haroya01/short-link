@@ -588,10 +588,13 @@
 # than are here, that server's block, the instance key, then the thread it lists. Each reply taken:
 # is it here, is what it answers here, its author (not known here: looked up again, the server's
 # suspension, the key, stored), the parent by address and by id, INSERT IGNORE and its id, the
-# thread mark. Last, the replies kept for this thread and each one's address, to drop what the
-# server lists no more. Here two replies, the first by an account not known yet.
+# thread mark. A reply written on a third server is first asked of that server (its block, the
+# key), then what it says it answers and its own address are looked for here. Last, the replies
+# kept for this thread and each one's address, to drop what the server lists no more. Here four
+# replies, one of them from a third server, by three accounts not known yet, and a fifth whose
+# account is looked up and stored and then says #nobot, so the reply is not.
 @junit | federation-thread-open | 8 | 0 | 0 | 0 | 8
-@junit | federation-replies-ask | 22 | 5 | 0 | 0 | 27
+@junit | federation-replies-ask | 55 | 12 | 0 | 0 | 67
 # Opened again the page carries the reply, and the reply is a note as any other from elsewhere: a
 # like goes to its author's server (here the member's actor is made on this first use) and a
 # report is forwarded as federation-remote-note-report is.
