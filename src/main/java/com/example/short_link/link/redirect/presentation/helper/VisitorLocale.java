@@ -1,9 +1,14 @@
 package com.example.short_link.link.redirect.presentation.helper;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.web.util.WebUtils;
 
 public final class VisitorLocale {
+
+  static final String WEB_LANGUAGE_COOKIE = "NEXT_LOCALE";
 
   private static final List<Locale> SUPPORTED =
       List.of(
@@ -14,6 +19,20 @@ public final class VisitorLocale {
           Locale.forLanguageTag("hi"));
 
   private VisitorLocale() {}
+
+  public static Locale resolve(HttpServletRequest request, String acceptLanguage) {
+    Cookie chosen = WebUtils.getCookie(request, WEB_LANGUAGE_COOKIE);
+    return chosenOrPreferred(chosen == null ? null : chosen.getValue(), acceptLanguage);
+  }
+
+  static Locale chosenOrPreferred(String chosenLanguage, String acceptLanguage) {
+    for (Locale supported : SUPPORTED) {
+      if (supported.getLanguage().equals(chosenLanguage)) {
+        return supported;
+      }
+    }
+    return resolve(acceptLanguage);
+  }
 
   public static Locale resolve(String acceptLanguage) {
     if (acceptLanguage == null || acceptLanguage.isBlank()) {
